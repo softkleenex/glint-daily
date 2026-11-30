@@ -32,6 +32,8 @@ import {
   recordResult,
   saveProgress,
 } from '../core/store';
+import { getBoard, getPostForge } from '../core/forge';
+import type { Puzzle } from '../../shared/glint';
 
 export const api = new Hono();
 
@@ -47,6 +49,33 @@ const resolveDate = async (postId: string): Promise<string> => {
   return todayUTC();
 };
 
+type Resolved = {
+  /** storage key for results/leaderboards: the date, or f<id> for a community board */
+  key: string;
+  date: string;
+  puzzle: Puzzle;
+  kind: 'daily' | 'community';
+};
+
+/** Resolve the board behind a post: a community (Forge) board or the day's generated one. */
+const resolve = async (postId: string): Promise<Resolved> => {
+  const date = await resolveDate(postId);
+  const fromData = context.postData?.forgeId;
+  const forgeId =
+    typeof fromData === 'number' ? fromData : await getPostForge(postId);
+  if (forgeId !== null) {
+    const board = await getBoard(forgeId);
+    if (board)
+      return {
+        key: `f${forgeId}`,
+        date,
+        puzzle: { ...board.puzzle, date },
+        kind: 'community',
+      };
+  }
+  return { key: date, date, puzzle: generatePuzzle(date), kind: 'daily' };
+};
+
 const formatTime = (ms: number) => {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -56,26 +85,29 @@ api.get('/init', async (c) => {
   const { postId } = context;
   if (!postId) return c.json(fail('postId missing from context'), 400);
   try {
-    const [date, username] = await Promise.all([
-      resolveDate(postId),
+    const [r, username] = await Promise.all([
+      resolve(postId),
       reddit.getCurrentUsername(),
     ]);
+    const { date, key } = r;
     const today = todayUTC();
     const [result, progress, streak, stats, leaders, yesterdayPostId] =
       await Promise.all([
-        username ? getResult(date, username) : Promise.resolve(null),
-        username ? getProgress(date, username) : Promise.resolve([]),
+        username ? getResult(key, username) : Promise.resolve(null),
+        username ? getProgress(key, username) : Promise.resolve([]),
         username
           ? getStreak(username, today)
           : Promise.resolve({ current: 0, best: 0, last: null }),
-        getStats(date),
-        getLeaders(date),
+        getStats(key),
+        getLeaders(key),
         getDailyPost(addDays(date, -1)),
       ]);
     return c.json<InitResponse>({
       type: 'init',
       postId,
       date,
+      puzzle: r.puzzle,
+      kind: r.kind,
       isToday: date === today,
       username: username ?? null,
       result,
@@ -98,8 +130,7 @@ api.post('/progress', async (c) => {
   if (!postId || !username) return c.json({ ok: false });
   const body = await c.req.json<ProgressRequest>().catch(() => null);
   const mirrors = Array.isArray(body?.mirrors) ? body.mirrors.slice(0, 64) : [];
-  const date = await resolveDate(postId);
-  const p = generatePuzzle(date);
+  const { key, puzzle: p } = await resolve(postId);
   // only keep well-formed placements on empty tiles
   const clean: Mirror[] = mirrors.filter(
     (m) =>
@@ -113,8 +144,8 @@ api.post('/progress', async (c) => {
       p.tiles[m.y * p.size + m.x] === 'empty'
   );
   await Promise.all([
-    saveProgress(date, username, clean),
-    markStarted(date, username),
+    saveProgress(key, username, clean),
+    markStarted(key, username),
   ]);
   return c.json({ ok: true });
 });
@@ -126,13 +157,12 @@ api.post('/solve', async (c) => {
   if (!username) return c.json(fail('Log in to save your result'), 401);
   const body = await c.req.json<SolveRequest>().catch(() => null);
   if (!body) return c.json(fail('Bad request'), 400);
-  const date = await resolveDate(postId);
-  const p = generatePuzzle(date);
+  const { key, date, kind, puzzle: p } = await resolve(postId);
   const v = validate(p, body.mirrors);
   if (!v.ok) return c.json(fail(`Solution rejected: ${v.reason}`), 400);
   // Time comes from the server's first sighting of the player's board when we have it;
   // the client value is only a fallback (e.g. a solve faster than the first progress save).
-  const started = await getStarted(date, username);
+  const started = await getStarted(key, username);
   const clientMs = Number.isFinite(body.timeMs) ? body.timeMs : 86_400_000;
   const serverMs = started ? Date.now() - started : null;
   const timeMs = Math.max(
@@ -143,7 +173,7 @@ api.post('/solve', async (c) => {
     )
   );
   const today = todayUTC();
-  const firstSolve = await recordResult(date, username, {
+  const firstSolve = await recordResult(key, username, {
     mirrors: v.mirrors,
     timeMs,
     stars: stars(v.mirrors, p.par),
@@ -151,13 +181,13 @@ api.post('/solve', async (c) => {
     solution: v.clean,
   });
   const streak =
-    firstSolve && date === today
+    firstSolve && kind === 'daily' && date === today
       ? await bumpStreak(username, date)
       : await getStreak(username, today);
   const [result, stats, leaders] = await Promise.all([
-    getResult(date, username),
-    getStats(date),
-    getLeaders(date),
+    getResult(key, username),
+    getStats(key),
+    getLeaders(key),
   ]);
   if (!result) return c.json(fail('Result not stored'), 500);
   return c.json<SolveResponse>({
@@ -180,9 +210,9 @@ api.post('/share-comment', async (c) => {
       ok: false,
       message: 'Log in first',
     });
-  const date = await resolveDate(postId);
+  const { key, puzzle: p, kind } = await resolve(postId);
   const [result, streak] = await Promise.all([
-    getResult(date, username),
+    getResult(key, username),
     getStreak(username, todayUTC()),
   ]);
   if (!result)
@@ -191,7 +221,6 @@ api.post('/share-comment', async (c) => {
       ok: false,
       message: 'Solve the puzzle first',
     });
-  const p = generatePuzzle(date);
   const starText = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
   const delta = result.mirrors - p.par;
   const parText =
@@ -201,7 +230,9 @@ api.post('/share-comment', async (c) => {
         ? `${-delta} under par!`
         : `${delta} over par`;
   const lines = [
-    `**Glint #${p.number}** ${starText}`,
+    kind === 'community'
+      ? `**Community Mirrorsmith** by u/${p.author ?? 'someone'} ${starText}`
+      : `**Mirrorsmith #${p.number}** ${starText}`,
     '',
     `${p.crystals}/${p.crystals} crystals lit with **${result.mirrors} mirrors** (${parText}) in ${formatTime(result.timeMs)}`,
   ];
@@ -257,7 +288,7 @@ api.post('/flair', async (c) => {
     await reddit.setUserFlair({
       subredditName,
       username,
-      text: `✦ Glint streak ${streak.current} (best ${streak.best})`,
+      text: `✦ Mirrorsmith streak ${streak.current} (best ${streak.best})`,
       backgroundColor: '#1b1f3b',
       textColor: 'light',
     });

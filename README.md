@@ -1,4 +1,4 @@
-# Glint — a daily light-bending puzzle for Reddit
+# Mirrorsmith — daily mirror golf, with boards forged by the community
 
 One lamp. One beam. A handful of crystals. Every day, everyone in the community gets the same board:
 place mirrors to bend the beam so it passes through every crystal, using as few mirrors as you can.
@@ -7,7 +7,7 @@ Built with [Devvit Web](https://developers.reddit.com/) (React + Hono + Redis) a
 
 ## How to play
 
-1. Open today's **Glint** post and tap **Play today's Glint**.
+1. Open today's **Mirrorsmith** post and tap **Play**.
 2. The lamp on the edge of the board fires a single beam of light. Crystals it passes through light up.
 3. **Tap a tile** to drop a mirror (`/`). Tap again to flip it (`\`). Tap a third time to remove it.
 4. Dark hatched tiles block light. Crystals let light pass straight through.
@@ -16,6 +16,21 @@ Built with [Devvit Web](https://developers.reddit.com/) (React + Hono + Redis) a
 
 **Par** is the proven minimum number of mirrors for that board (computed by a solver, so it is always
 achievable). Stars: on or under par = 3, one over = 2, more = 1.
+
+## The Forge: the community builds tomorrow's board
+
+1. Tap **⚒** in the game header (or **Forge tomorrow's board** on the result card).
+2. **Build**: pick Crystal or Wall and tap tiles; pick **Move lamp** and tap a slot on the edge.
+   A live status line runs the solver on every change: it explains what's wrong or shows the proven par
+   and how many routes are one mirror longer. Rules: 6×6, 3–6 crystals, up to 12 walls, par 2–7,
+   the bare beam may not touch a crystal.
+3. **Submit** (one board per player per day). The server re-runs the same checks.
+4. **Vote**: one vote per day, movable, not for your own board.
+5. At 00:00 UTC the top-voted board is posted as **Community Mirrorsmith, forged by u/maker**, with its
+   own leaderboard and route thread. Moderators can also post the current leader from the subreddit menu
+   ("Mirrorsmith: post the Forge leader now").
+
+The Forge sits behind a single flag (`FORGE_ENABLED` in `src/shared/glint.ts`).
 
 ## Daily loop
 
@@ -60,7 +75,8 @@ or crystals, and records only the first solve per user per day.
 src/shared/glint.ts      puzzle model, beam tracer, seeded generator, optimal solver (0-1 BFS)
 src/shared/glint.test.ts generator/solver/validator tests (120 consecutive days)
 src/server/              Hono routes: /api/init, /api/solve, /api/progress, /api/share-comment, /api/flair,
-                         daily scheduler, install trigger, mod menu "Glint: post today's puzzle"
+                         /api/forge (list, submit, vote), community post creation,
+                         daily scheduler, install trigger, mod menu "Mirrorsmith: post today's puzzle"
 src/client/splash.tsx    inline feed view: board preview, stats, play button
 src/client/game.tsx      expanded game view
 ```

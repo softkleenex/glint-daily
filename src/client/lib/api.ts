@@ -1,10 +1,13 @@
 import type {
   ErrorResponse,
+  ForgeResponse,
+  ForgeSubmitResponse,
+  ForgeVoteResponse,
   InitResponse,
   ShareResponse,
   SolveResponse,
 } from '../../shared/api';
-import type { Mirror } from '../../shared/glint';
+import type { ForgeDraft, Mirror } from '../../shared/glint';
 
 const isError = (v: unknown): v is ErrorResponse =>
   typeof v === 'object' &&
@@ -32,6 +35,11 @@ export const postProgress = (mirrors: Mirror[]) =>
 export const postShareComment = () =>
   call<ShareResponse>('/api/share-comment', {});
 export const postFlair = () => call<ShareResponse>('/api/flair', {});
+export const fetchForge = () => call<ForgeResponse>('/api/forge');
+export const postForgeSubmit = (draft: ForgeDraft) =>
+  call<ForgeSubmitResponse>('/api/forge/submit', draft);
+export const postForgeVote = (id: number) =>
+  call<ForgeVoteResponse>('/api/forge/vote', { id });
 
 export const formatTime = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));

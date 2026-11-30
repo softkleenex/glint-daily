@@ -1,0 +1,111 @@
+import { redis } from '@devvit/web/server';
+import type { Puzzle } from '../../shared/glint';
+import type { ForgeEntry } from '../../shared/api';
+
+// Forge: players build boards on day D; votes during D pick the board posted at 00:00 UTC of D+1.
+const K = {
+  seq: 'forge:seq',
+  board: (id: number | string) => `forge:board:${id}`,
+  votes: (day: string) => `forge:votes:${day}`, // zset id -> votes
+  mine: (day: string) => `forge:mine:${day}`, // hash user -> id
+  myVote: (day: string) => `forge:myvote:${day}`, // hash user -> id
+  communityPost: (day: string) => `community:${day}:post`,
+  postForge: (postId: string) => `post:${postId}:forge`,
+};
+
+type StoredBoard = { id: number; author: string; day: string; puzzle: Puzzle };
+const MAX_LIST = 30;
+
+export const getBoard = async (
+  id: number | string
+): Promise<StoredBoard | null> => {
+  const raw = await redis.get(K.board(id));
+  return raw ? (JSON.parse(raw) as StoredBoard) : null;
+};
+
+export const mySubmission = async (day: string, user: string) => {
+  const id = await redis.hGet(K.mine(day), user);
+  return id ? Number(id) : null;
+};
+
+export const myVote = async (day: string, user: string) => {
+  const id = await redis.hGet(K.myVote(day), user);
+  return id ? Number(id) : null;
+};
+
+/** One board per player per day. Returns the new id, or null if they already submitted. */
+export const submitBoard = async (
+  day: string,
+  user: string,
+  puzzle: Puzzle
+): Promise<number | null> => {
+  if (await redis.hGet(K.mine(day), user)) return null;
+  const id = await redis.incrBy(K.seq, 1);
+  const claimed = await redis.hSetNX(K.mine(day), user, String(id));
+  if (!claimed) return null;
+  const stored: StoredBoard = {
+    id,
+    author: user,
+    day,
+    puzzle: { ...puzzle, forgeId: id, author: user },
+  };
+  await redis.set(K.board(id), JSON.stringify(stored));
+  await redis.zAdd(K.votes(day), { member: String(id), score: 0 });
+  return id;
+};
+
+export const listBoards = async (day: string): Promise<ForgeEntry[]> => {
+  const rows = await redis.zRange(K.votes(day), 0, MAX_LIST - 1, {
+    by: 'rank',
+    reverse: true,
+  });
+  if (!rows.length) return [];
+  const raws = await redis.mGet(rows.map((r) => K.board(r.member)));
+  const out: ForgeEntry[] = [];
+  rows.forEach((r, i) => {
+    const raw = raws[i];
+    if (!raw) return;
+    const b = JSON.parse(raw) as StoredBoard;
+    out.push({ id: b.id, author: b.author, votes: r.score, puzzle: b.puzzle });
+  });
+  return out;
+};
+
+/** One vote per player per day; voting again moves the vote. Own board can't be voted. */
+export const castVote = async (
+  day: string,
+  user: string,
+  id: number
+): Promise<string | null> => {
+  const board = await getBoard(id);
+  if (!board || board.day !== day) return 'That board is not in today’s Forge';
+  if (board.author === user) return 'You can’t vote for your own board';
+  const prev = await redis.hGet(K.myVote(day), user);
+  if (prev === String(id)) return null;
+  await redis.hSet(K.myVote(day), { [user]: String(id) });
+  if (prev) await redis.zIncrBy(K.votes(day), prev, -1);
+  await redis.zIncrBy(K.votes(day), String(id), 1);
+  return null;
+};
+
+/** Highest-voted board of a day (needs at least one vote). */
+export const topBoard = async (day: string): Promise<StoredBoard | null> => {
+  const rows = await redis.zRange(K.votes(day), 0, 0, {
+    by: 'rank',
+    reverse: true,
+  });
+  const top = rows[0];
+  if (!top || top.score < 1) return null;
+  return getBoard(top.member);
+};
+
+export const getCommunityPost = (day: string) =>
+  redis.get(K.communityPost(day));
+export const setCommunityPost = (day: string, postId: string) =>
+  redis.set(K.communityPost(day), postId);
+export const setPostForge = (postId: string, id: number) =>
+  redis.set(K.postForge(postId), String(id));
+export const getPostForge = async (postId: string) => {
+  const v = await redis.get(K.postForge(postId));
+  return v ? Number(v) : null;
+};

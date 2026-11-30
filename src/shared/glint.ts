@@ -1,4 +1,4 @@
-// Glint — daily light-bending puzzle. Pure logic shared by client and server.
+// Mirrorsmith — daily light-bending puzzle. Pure logic shared by client and server.
 
 export type Dir = 0 | 1 | 2 | 3; // 0 right, 1 down, 2 left, 3 up
 export type Tile = 'empty' | 'wall' | 'crystal';
@@ -13,6 +13,9 @@ export type Puzzle = {
   emitter: { x: number; y: number; dir: Dir }; // first cell the beam enters
   par: number;
   crystals: number;
+  /** community boards built in the Forge */
+  forgeId?: number;
+  author?: string;
 };
 
 export type Segment = { x1: number; y1: number; x2: number; y2: number };
@@ -546,3 +549,113 @@ export const emojiBoard = (p: Puzzle, mirrors: Mirror[]): string[] => {
   }
   return rows;
 };
+
+// ---------- Forge: community-built boards ----------
+
+/** Turn off to ship without the Forge (server rejects, UI hides). */
+export const FORGE_ENABLED = true;
+export const FORGE_SIZE = 6;
+export const FORGE_RULES = {
+  minCrystals: 3,
+  maxCrystals: 6,
+  maxWalls: 12,
+  minPar: 2,
+  maxPar: 7,
+};
+
+export type ForgeDraft = {
+  tiles: Tile[];
+  emitter: { x: number; y: number; dir: Dir };
+};
+export type ForgeCheck =
+  | { ok: true; par: number; routesNearPar: number; puzzle: Puzzle }
+  | { ok: false; reason: string };
+
+/** Edge cells a lamp can sit on, with the inward direction. */
+export const lampSlots = (n: number) => {
+  const out: { x: number; y: number; dir: Dir }[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push(
+      { x: 0, y: i, dir: 0 },
+      { x: i, y: 0, dir: 1 },
+      { x: n - 1, y: i, dir: 2 },
+      { x: i, y: n - 1, dir: 3 }
+    );
+  }
+  return out;
+};
+
+/** Validates a player-built board. Used live in the editor and again on the server. */
+export const checkForge = (draft: unknown, date: string): ForgeCheck => {
+  if (typeof draft !== 'object' || draft === null)
+    return { ok: false, reason: 'Empty board' };
+  const { tiles, emitter } = draft as Record<string, unknown>;
+  const n = FORGE_SIZE;
+  if (!Array.isArray(tiles) || tiles.length !== n * n)
+    return { ok: false, reason: 'Bad board size' };
+  if (!tiles.every((t) => t === 'empty' || t === 'wall' || t === 'crystal'))
+    return { ok: false, reason: 'Bad tile' };
+  const e = emitter as { x?: unknown; y?: unknown; dir?: unknown } | null;
+  const slot = lampSlots(n).find(
+    (s) => s.x === e?.x && s.y === e?.y && s.dir === e?.dir
+  );
+  if (!slot) return { ok: false, reason: 'Place the lamp on an edge' };
+  const t = tiles as Tile[];
+  const crystals = t.filter((x) => x === 'crystal').length;
+  const walls = t.filter((x) => x === 'wall').length;
+  const R = FORGE_RULES;
+  if (crystals < R.minCrystals)
+    return { ok: false, reason: `Add at least ${R.minCrystals} crystals` };
+  if (crystals > R.maxCrystals)
+    return { ok: false, reason: `At most ${R.maxCrystals} crystals` };
+  if (walls > R.maxWalls)
+    return { ok: false, reason: `At most ${R.maxWalls} walls` };
+  if (t[slot.y * n + slot.x] === 'wall')
+    return { ok: false, reason: 'The lamp is blocked by a wall' };
+  const puzzle: Puzzle = {
+    date,
+    number: 0,
+    size: n,
+    tiles: t.slice(),
+    emitter: slot,
+    par: 0,
+    crystals,
+  };
+  if (trace(puzzle, []).litCount > 0)
+    return {
+      ok: false,
+      reason: 'The bare beam already hits a crystal. Move it',
+    };
+  // The fast solver is exact when its route is physically consistent; otherwise fall back
+  // to the exhaustive beam-walk, which is always exact.
+  let par = solve(puzzle)?.par ?? null;
+  if (par === null) {
+    const all = countSolutions(puzzle, R.maxPar, 400_000);
+    if (all.capped)
+      return { ok: false, reason: 'Too open: add walls to give it shape' };
+    const k = all.byMirrors.findIndex((v) => v > 0);
+    par = k >= 0 ? k : null;
+  }
+  if (par === null)
+    return { ok: false, reason: 'No route can light every crystal' };
+  if (par < R.minPar)
+    return { ok: false, reason: 'Too easy: needs at least 2 mirrors' };
+  if (par > R.maxPar)
+    return { ok: false, reason: `Too long: par must be ${R.maxPar} or less` };
+  const counts = countSolutions(puzzle, par + 1, 200_000);
+  if (counts.capped)
+    return { ok: false, reason: 'Too open: add walls to give it shape' };
+  puzzle.par = par;
+  return {
+    ok: true,
+    par,
+    routesNearPar: counts.byMirrors[par + 1] ?? 0,
+    puzzle,
+  };
+};
+
+/** Short display name of a board: "Mirrorsmith #12" or "Community board by u/x". */
+export const boardName = (p: Puzzle): string =>
+  p.forgeId
+    ? `Community Mirrorsmith by u/${p.author ?? '?'}`
+    : `Mirrorsmith #${p.number}`;

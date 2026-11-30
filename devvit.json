@@ -20,11 +20,18 @@
   "menu": {
     "items": [
       {
-        "label": "Glint: post today's puzzle",
-        "description": "Create a new Glint daily puzzle post",
+        "label": "Mirrorsmith: post today's puzzle",
+        "description": "Create a new Mirrorsmith daily puzzle post",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Mirrorsmith: post the Forge leader now",
+        "description": "Publish today's top-voted community board",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/community-now"
       }
     ]
   },

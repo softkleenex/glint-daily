@@ -17,8 +17,9 @@ import {
 } from '@devvit/web/client';
 import type { InitResponse, SolveResponse } from '../shared/api';
 import {
+  FORGE_ENABLED,
+  boardName,
   difficultyFor,
-  generatePuzzle,
   stars,
   trace,
   type Mirror,
@@ -26,6 +27,7 @@ import {
 } from '../shared/glint';
 import { Board } from './components/Board';
 import { ResultCard } from './components/ResultCard';
+import { ForgeView } from './components/ForgeView';
 import {
   fetchInit,
   formatDate,
@@ -94,6 +96,7 @@ export const App = () => {
   const [solved, setSolved] = useState<SolveResponse | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
+  const [forgeOpen, setForgeOpen] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [muted, setMutedState] = useState(isMuted);
   const [celebrate, setCelebrate] = useState(0);
@@ -125,10 +128,7 @@ export const App = () => {
   }, []);
   useEffect(load, [load]);
 
-  const puzzle = useMemo(
-    () => (init ? generatePuzzle(init.date) : null),
-    [init]
-  );
+  const puzzle = useMemo(() => (init ? init.puzzle : null), [init]);
   const diff = useMemo(() => (init ? difficultyFor(init.date) : null), [init]);
   const tr = useMemo(
     () => (puzzle ? trace(puzzle, mirrors) : null),
@@ -225,7 +225,7 @@ export const App = () => {
   const shareText = () => {
     if (!init?.result || !puzzle) return '';
     const s = init.result.stars;
-    return `Glint #${puzzle.number} ${'★'.repeat(s)}${'☆'.repeat(3 - s)} — ${init.result.mirrors} mirrors (par ${puzzle.par}) in ${formatTime(init.result.timeMs)}`;
+    return `${boardName(puzzle)} ${'★'.repeat(s)}${'☆'.repeat(3 - s)} — ${init.result.mirrors} mirrors (par ${puzzle.par}) in ${formatTime(init.result.timeMs)}`;
   };
 
   const runAction = async (
@@ -247,7 +247,7 @@ export const App = () => {
     return (
       <div className="h-full grid place-items-center p-6 text-center">
         <div className="flex flex-col gap-3 items-center">
-          <div className="wordmark text-3xl">Glint</div>
+          <div className="wordmark text-3xl">Mirrorsmith</div>
           <div style={{ color: 'var(--muted)' }}>
             The light flickered: {error}
           </div>
@@ -267,7 +267,7 @@ export const App = () => {
   if (!init || !puzzle || !tr || !diff) {
     return (
       <div className="h-full grid place-items-center">
-        <div className="wordmark text-3xl beam-end">Glint</div>
+        <div className="wordmark text-3xl beam-end">Mirrorsmith</div>
       </div>
     );
   }
@@ -284,15 +284,30 @@ export const App = () => {
     <div className="h-full flex flex-col items-center px-3 pt-3 pb-3 gap-2 max-w-[560px] mx-auto">
       {/* header */}
       <header className="w-full flex items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2 min-w-0">
-          <span className="wordmark text-2xl">Glint</span>
-          <span className="text-sm truncate" style={{ color: 'var(--muted)' }}>
-            #{puzzle.number} · {formatDate(init.date)}
+        <div className="flex flex-col min-w-0">
+          <span className="wordmark text-xl leading-tight">
+            {init.kind === 'community'
+              ? 'Community Mirrorsmith'
+              : 'Mirrorsmith'}
+          </span>
+          <span className="text-xs truncate" style={{ color: 'var(--muted)' }}>
+            {init.kind === 'community'
+              ? `forged by u/${puzzle.author ?? '?'} · ${formatDate(init.date)}`
+              : `#${puzzle.number} · ${formatDate(init.date)} · ${diff.label}`}
+            {!init.isToday && ' · archive'}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          {!init.isToday && <span className="chip">Archive</span>}
-          <span className="chip">{diff.label}</span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {FORGE_ENABLED && (
+            <button
+              className="icon-btn"
+              aria-label="Open the Forge: build a board"
+              title="Forge"
+              onClick={() => setForgeOpen(true)}
+            >
+              ⚒
+            </button>
+          )}
           <button
             className="icon-btn"
             aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
@@ -372,11 +387,14 @@ export const App = () => {
                 onFlair={() => void runAction('flair', postFlair)}
                 onShare={() =>
                   void showShareSheet({
-                    title: `Glint #${puzzle.number}`,
+                    title: boardName(puzzle),
                     text: shareText(),
                   }).catch(() => {})
                 }
                 onViewBoard={() => setPhase('review')}
+                {...(FORGE_ENABLED
+                  ? { onForge: () => setForgeOpen(true) }
+                  : {})}
                 onComments={() => {
                   if (init.subredditName)
                     navigateTo(
@@ -470,6 +488,12 @@ export const App = () => {
         </footer>
       </div>
 
+      {forgeOpen && (
+        <ForgeView
+          loggedIn={!!init.username}
+          onClose={() => setForgeOpen(false)}
+        />
+      )}
       {help && (
         <Help
           onClose={() => {

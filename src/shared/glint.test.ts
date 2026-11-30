@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   addDays,
   countSolutions,
+  checkForge,
   generatePuzzle,
   solve,
   trace,
@@ -107,4 +108,44 @@ void test('golden boards', () => {
       date
     );
   }
+});
+
+void test('forge check accepts a real board and rejects bad ones', () => {
+  const n = 6;
+  const tiles = new Array<'empty' | 'wall' | 'crystal'>(n * n).fill('empty');
+  // lamp at left of row 0 shooting right; crystals off the bare line
+  tiles[2 * n + 4] = 'crystal';
+  tiles[4 * n + 1] = 'crystal';
+  tiles[5 * n + 5] = 'crystal';
+  tiles[1 * n + 2] = 'wall';
+  tiles[3 * n + 3] = 'wall';
+  const ok = checkForge(
+    { tiles, emitter: { x: 0, y: 0, dir: 0 } },
+    '2026-12-01'
+  );
+  assert.equal(ok.ok, true, ok.ok ? '' : ok.reason);
+  if (ok.ok) {
+    const sol = solve(ok.puzzle);
+    assert.ok(sol === null || sol.par === ok.par);
+  }
+  assert.equal(
+    checkForge({ tiles, emitter: { x: 2, y: 2, dir: 0 } }, 'd').ok,
+    false
+  ); // lamp not on edge
+  assert.equal(
+    checkForge({ tiles: tiles.slice(1), emitter: { x: 0, y: 0, dir: 0 } }, 'd')
+      .ok,
+    false
+  );
+  const onLine = tiles.slice();
+  onLine[3] = 'crystal';
+  assert.equal(
+    checkForge({ tiles: onLine, emitter: { x: 0, y: 0, dir: 0 } }, 'd').ok,
+    false
+  );
+  const few = new Array<'empty'>(n * n).fill('empty');
+  assert.equal(
+    checkForge({ tiles: few, emitter: { x: 0, y: 0, dir: 0 } }, 'd').ok,
+    false
+  );
 });

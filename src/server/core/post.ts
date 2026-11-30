@@ -1,6 +1,13 @@
 import { context, reddit } from '@devvit/web/server';
 import { difficultyFor, generatePuzzle, todayUTC } from '../../shared/glint';
 import { getDailyPost, setDailyPost, setPostDate } from './store';
+import {
+  getCommunityPost,
+  setCommunityPost,
+  setPostForge,
+  topBoard,
+} from './forge';
+import { FORGE_ENABLED, addDays } from '../../shared/glint';
 
 const formatDate = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -23,11 +30,11 @@ export const createDailyPost = async (
   const diff = difficultyFor(date);
   const post = await reddit.submitCustomPost({
     subredditName: context.subredditName!,
-    title: `Glint #${p.number} · ${formatDate(date)} · ${diff.label} — light every crystal in ${p.par} mirrors`,
+    title: `Mirrorsmith #${p.number} · ${formatDate(date)} · ${diff.label} — light every crystal in ${p.par} mirrors`,
     entry: 'default',
     postData: { date },
     textFallback: {
-      text: `Glint #${p.number}: today's light-bending puzzle. Open on new Reddit or the app to play.`,
+      text: `Mirrorsmith #${p.number}: today's light-bending puzzle. Open on new Reddit or the app to play.`,
     },
   });
   await Promise.all([setPostDate(post.id, date), setDailyPost(date, post.id)]);
@@ -45,12 +52,16 @@ const pinRouteThread = async (
     const comment = await reddit.submitComment({
       id: postId,
       text: [
-        `**Glint #${number} route thread** · par ${par}`,
+        number > 0
+          ? `**Mirrorsmith #${number} route thread** · par ${par}`
+          : `**Community board route thread** · par ${par}`,
         '',
         'Solved it? Tap **Post my result** on the result card to drop your score here.',
         'Your route is hidden behind a spoiler, so others can peek only when they want to.',
         '',
         'Stuck? Ask for a nudge, not the answer.',
+        '',
+        'Want your own board here tomorrow? Open the game and tap **Forge** to build one; the community votes.',
       ].join('\n'),
       runAs: 'APP',
     });
@@ -58,4 +69,35 @@ const pinRouteThread = async (
   } catch (error) {
     console.error('pin route thread failed', error);
   }
+};
+
+/**
+ * Posts yesterday's top-voted Forge board as today's Community Mirrorsmith, credited to its maker.
+ * Idempotent per day. Returns null when there is no voted board.
+ */
+export const createCommunityPost = async (
+  date: string = todayUTC(),
+  fromDay: string = addDays(date, -1)
+) => {
+  if (!FORGE_ENABLED) return null;
+  const existing = await getCommunityPost(date);
+  if (existing) return { id: existing, created: false };
+  const board = await topBoard(fromDay);
+  if (!board) return null;
+  const post = await reddit.submitCustomPost({
+    subredditName: context.subredditName!,
+    title: `Community Mirrorsmith · ${formatDate(date)} · forged by u/${board.author} — par ${board.puzzle.par}`,
+    entry: 'default',
+    postData: { date, forgeId: board.id },
+    textFallback: {
+      text: `A community-built Mirrorsmith board by u/${board.author}. Open on new Reddit or the app to play.`,
+    },
+  });
+  await Promise.all([
+    setPostDate(post.id, date),
+    setPostForge(post.id, board.id),
+    setCommunityPost(date, post.id),
+  ]);
+  await pinRouteThread(post.id, 0, board.puzzle.par);
+  return { id: post.id, created: true };
 };

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DayStats, LeaderRow, MyResult, Streak } from '../../shared/api';
-import type { Puzzle } from '../../shared/glint';
+import { boardName, type Puzzle } from '../../shared/glint';
 import { formatTime } from '../lib/api';
 
 type Props = {
@@ -18,6 +18,7 @@ type Props = {
   onViewBoard: () => void;
   onComments: () => void;
   onYesterday?: () => void;
+  onForge?: () => void;
 };
 
 const untilNextUTC = () => {
@@ -88,8 +89,8 @@ export const ResultCard = (p: Props) => {
         </div>
         <div className="text-xl font-extrabold">{verdict}</div>
         <div className="text-sm" style={{ color: 'var(--muted)' }}>
-          Glint #{p.puzzle.number} · {p.result.mirrors} mirrors (par{' '}
-          {p.puzzle.par}) · {formatTime(p.result.timeMs)}
+          {boardName(p.puzzle)} · {p.result.mirrors} mirrors (par {p.puzzle.par}
+          ) · {formatTime(p.result.timeMs)}
         </div>
       </div>
 
@@ -211,15 +212,20 @@ export const ResultCard = (p: Props) => {
         <button className="btn btn-ghost" onClick={p.onComments}>
           See everyone's routes
         </button>
+        {p.onForge && (
+          <button className="btn btn-ghost" onClick={p.onForge}>
+            ⚒ Forge tomorrow&apos;s board
+          </button>
+        )}
         {p.onYesterday && (
           <button className="btn btn-ghost" onClick={p.onYesterday}>
-            Play yesterday's Glint
+            Play yesterday's Mirrorsmith
           </button>
         )}
       </div>
 
       <div className="text-center text-xs" style={{ color: 'var(--faint)' }}>
-        Next Glint in <Countdown /> · see how others did in the comments
+        Next Mirrorsmith in <Countdown /> · see how others did in the comments
       </div>
     </div>
   );

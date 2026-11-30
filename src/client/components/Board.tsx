@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
-import { mirrorMap, trace, type Mirror, type Puzzle } from '../../shared/glint';
+import {
+  lampSlots,
+  mirrorMap,
+  trace,
+  type Dir,
+  type Mirror,
+  type Puzzle,
+} from '../../shared/glint';
 
 const C = 100; // cell size in svg units
 const M = 46; // margin for the emitter
@@ -15,6 +22,10 @@ type Props = {
   shimmer?: boolean;
   /** bump to replay the solve celebration (crystals burst in beam order); 0 = off */
   celebrateKey?: number;
+  /** Forge editor: every tile is tappable */
+  onEdit?: (x: number, y: number) => void;
+  /** Forge editor: show lamp slots on the edges */
+  onLamp?: (slot: { x: number; y: number; dir: Dir }) => void;
   className?: string;
 };
 
@@ -33,6 +44,8 @@ export const Board = ({
   hintEnd,
   shimmer,
   celebrateKey = 0,
+  onEdit,
+  onLamp,
   className,
 }: Props) => {
   const n = puzzle.size;
@@ -61,7 +74,7 @@ export const Board = ({
       viewBox={`0 0 ${span} ${span}`}
       className={className}
       role="img"
-      aria-label={`Glint board, ${result.litCount} of ${puzzle.crystals} crystals lit, ${mirrors.length} mirrors placed`}
+      aria-label={`Mirrorsmith board, ${result.litCount} of ${puzzle.crystals} crystals lit, ${mirrors.length} mirrors placed`}
       style={{
         touchAction: 'manipulation',
         userSelect: 'none',
@@ -108,9 +121,19 @@ export const Board = ({
         const y = Math.floor(i / n);
         const px = M + x * C;
         const py = M + y * C;
+        const edit = onEdit
+          ? (ev: { preventDefault: () => void }) => {
+              ev.preventDefault();
+              onEdit(x, y);
+            }
+          : undefined;
         if (t === 'wall') {
           return (
-            <g key={i}>
+            <g
+              key={i}
+              onPointerDown={edit}
+              className={onEdit ? 'cell' : undefined}
+            >
               <rect
                 x={px + 5}
                 y={py + 5}
@@ -128,7 +151,7 @@ export const Board = ({
         return (
           <rect
             key={i}
-            className={empty && interactive ? 'cell' : undefined}
+            className={(empty && interactive) || onEdit ? 'cell' : undefined}
             x={px + 5}
             y={py + 5}
             width={C - 10}
@@ -136,12 +159,13 @@ export const Board = ({
             rx={14}
             fill="var(--tile)"
             onPointerDown={
-              empty && interactive && onTap
+              edit ??
+              (empty && interactive && onTap
                 ? (ev) => {
                     ev.preventDefault();
                     onTap(x, y);
                   }
-                : undefined
+                : undefined)
             }
           />
         );
@@ -356,6 +380,31 @@ export const Board = ({
         />
         <path d="M2 -9 L16 0 L2 9 Z" fill="var(--beam)" />
       </g>
+
+      {/* Forge: lamp slots around the edge */}
+      {onLamp &&
+        lampSlots(n).map((sl) => {
+          if (sl.x === e.x && sl.y === e.y && sl.dir === e.dir) return null;
+          const sx = pt(sl.x) - [1, 0, -1, 0][sl.dir]! * (C / 2 + 14);
+          const sy = pt(sl.y) - [0, 1, 0, -1][sl.dir]! * (C / 2 + 14);
+          return (
+            <circle
+              key={`l${sl.x}-${sl.y}-${sl.dir}`}
+              cx={sx}
+              cy={sy}
+              r={15}
+              fill="rgba(255,199,90,0.18)"
+              stroke="var(--beam)"
+              strokeOpacity={0.6}
+              strokeWidth={2}
+              className="cell"
+              onPointerDown={(ev) => {
+                ev.preventDefault();
+                onLamp(sl);
+              }}
+            />
+          );
+        })}
     </svg>
   );
 };

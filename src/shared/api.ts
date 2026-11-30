@@ -1,4 +1,4 @@
-import type { Mirror } from './glint';
+import type { Mirror, Puzzle } from './glint';
 
 export type MyResult = {
   mirrors: number;
@@ -28,6 +28,9 @@ export type InitResponse = {
   type: 'init';
   postId: string;
   date: string;
+  /** the board this post shows (daily or community) */
+  puzzle: Puzzle;
+  kind: 'daily' | 'community';
   isToday: boolean;
   username: string | null;
   result: MyResult | null;
@@ -52,3 +55,30 @@ export type SolveResponse = {
 export type ProgressRequest = { mirrors: Mirror[] };
 export type ShareResponse = { type: 'share'; ok: boolean; message: string };
 export type ErrorResponse = { status: 'error'; message: string };
+
+export type ForgeEntry = {
+  id: number;
+  author: string;
+  votes: number;
+  puzzle: Puzzle;
+};
+export type ForgeResponse = {
+  type: 'forge';
+  enabled: boolean;
+  day: string;
+  entries: ForgeEntry[];
+  mySubmission: number | null;
+  myVote: number | null;
+  username: string | null;
+};
+export type ForgeSubmitResponse = {
+  type: 'forge-submit';
+  ok: boolean;
+  message: string;
+  id?: number;
+};
+export type ForgeVoteResponse = {
+  type: 'forge-vote';
+  ok: boolean;
+  message: string;
+};

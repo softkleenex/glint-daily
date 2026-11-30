@@ -13,11 +13,11 @@ import {
 import { Board } from './components/Board';
 import { fetchInit, formatDate } from './lib/api';
 
-const readPostDate = (): unknown => {
+const readPostData = (): { date?: unknown; forgeId?: unknown } => {
   try {
-    return context?.postData?.date;
+    return context?.postData ?? {};
   } catch {
-    return undefined;
+    return {};
   }
 };
 
@@ -30,9 +30,14 @@ export const Splash = () => {
   }, []);
 
   // Render the board immediately from postData; stats arrive a moment later.
-  const postDate = readPostDate();
-  const date = init?.date ?? (isDate(postDate) ? postDate : todayUTC());
-  const puzzle = useMemo(() => generatePuzzle(date), [date]);
+  const pd = readPostData();
+  const date = init?.date ?? (isDate(pd.date) ? pd.date : todayUTC());
+  const isCommunity = init
+    ? init.kind === 'community'
+    : typeof pd.forgeId === 'number';
+  // daily boards can render instantly from the date; community boards wait for the server
+  const generated = useMemo(() => generatePuzzle(date), [date]);
+  const puzzle = init?.puzzle ?? (isCommunity ? null : generated);
   const diff = difficultyFor(date);
 
   const mine = init?.result ?? null;
@@ -50,29 +55,47 @@ export const Splash = () => {
   return (
     <div className="h-full flex items-center justify-center gap-3 px-3 py-3">
       <div className="w-[42%] max-w-[260px] max-h-full aspect-square shrink-0">
-        <Board
-          puzzle={puzzle}
-          mirrors={mine?.solution ?? []}
-          interactive={false}
-          showBeam
-          shimmer={!mine}
-          className="h-full w-full"
-        />
+        {puzzle ? (
+          <Board
+            puzzle={puzzle}
+            mirrors={mine?.solution ?? []}
+            interactive={false}
+            showBeam
+            shimmer={!mine}
+            className="h-full w-full"
+          />
+        ) : (
+          <div
+            className="h-full w-full rounded-2xl"
+            style={{ background: 'var(--panel)' }}
+          />
+        )}
       </div>
       <div className="flex flex-col gap-1.5 min-w-0 max-w-[260px]">
         <div>
-          <div className="wordmark text-3xl sm:text-4xl leading-none">
-            Glint
+          <div className="wordmark text-2xl sm:text-4xl leading-none">
+            Mirrorsmith
           </div>
+          {isCommunity && (
+            <div
+              className="text-[0.65rem] uppercase tracking-widest font-bold mt-1"
+              style={{ color: 'var(--beam)' }}
+            >
+              Community board
+            </div>
+          )}
           <div
             className="text-xs sm:text-sm mt-1"
             style={{ color: 'var(--muted)' }}
           >
-            #{puzzle.number} · {formatDate(date)} · {diff.label}
+            {isCommunity
+              ? `forged by u/${puzzle?.author ?? '…'} · ${formatDate(date)}`
+              : `#${generated.number} · ${formatDate(date)} · ${diff.label}`}
           </div>
         </div>
         <div className="text-xs sm:text-sm" style={{ color: 'var(--text)' }}>
-          Bend one beam to wake every crystal. Par: <b>{puzzle.par} mirrors</b>.
+          Bend one beam to wake every crystal. Par:{' '}
+          <b>{puzzle ? `${puzzle.par} mirrors` : '…'}</b>.
         </div>
         <div
           className="text-xs font-bold"
