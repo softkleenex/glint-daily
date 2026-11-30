@@ -59,7 +59,7 @@ The generator only accepts a board when:
 
 - the solver proves the minimum (par) and nothing below it exists,
 - there are at least 3 different routes at par+1 and 8 at par+2 (counted exhaustively by walking the
-  beam and branching only on tiles it crosses), so scores spread out and routes are worth comparing,
+  beam and branching only on tiles it crosses), so scores can spread out and routes are worth comparing,
 - the lamp's bare beam lights no crystal: the very first move is already a decision.
 
 Generation uses only integer math and a seeded Fisher–Yates shuffle, and boards are pinned in tests,
