@@ -19,7 +19,7 @@ achievable). Stars: on or under par = 3, one over = 2, more = 1.
 
 ## Daily loop
 
-- A new puzzle post appears every day at 00:05 UTC (scheduler). Puzzle numbers start at #1 on 2026-12-01.
+- A new puzzle post appears every day at 00:05 UTC (scheduler). Puzzle numbers start at #1 on 2026-11-30.
 - Difficulty follows the week: **Monday gentle (6×6, par 2–3) → Sunday fiendish (8×8, par 5–7)**.
 - Boards are generated deterministically from the date, so every player gets the same puzzle and the
   server can re-check every submitted solution.

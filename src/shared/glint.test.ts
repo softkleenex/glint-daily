@@ -23,8 +23,8 @@ void test('reflect is an involution per mirror kind', () => {
 });
 
 void test('puzzle numbering starts at #1 on epoch', () => {
-  assert.equal(puzzleNumber('2026-12-01'), 1);
-  assert.equal(puzzleNumber('2026-12-08'), 8);
+  assert.equal(puzzleNumber('2026-11-30'), 1);
+  assert.equal(puzzleNumber('2026-12-08'), 9);
 });
 
 void test('120 consecutive daily puzzles are deterministic, solvable at par, and non-trivial', () => {

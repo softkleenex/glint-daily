@@ -24,7 +24,7 @@ export type TraceResult = {
 
 const DX = [1, 0, -1, 0];
 const DY = [0, 1, 0, -1];
-export const EPOCH = '2026-12-01';
+export const EPOCH = '2026-11-30';
 
 export const reflect = (d: Dir, k: MirrorKind): Dir => {
   // '/' : right->up, down->left, left->down, up->right
