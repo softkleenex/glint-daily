@@ -56,6 +56,7 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
   const [trying, setTrying] = useState<{
     puzzle: Puzzle;
     title: string;
+    voteId?: number;
   } | null>(null);
 
   const refresh = useCallback(() => {
@@ -128,8 +129,8 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
         <div className="min-w-0">
           <div className="wordmark text-2xl leading-none">The Forge</div>
           <div className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
-            Build a board. The top-voted one becomes tomorrow&apos;s Community
-            Mirrorsmith.
+            Build a board for tomorrow&apos;s Community Mirrorsmith: chosen by
+            vote, or by the solver if nobody votes.
           </div>
         </div>
         <button
@@ -261,7 +262,8 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
               <div className="text-sm" style={{ color: 'var(--muted)' }}>
                 Build one and it competes for tomorrow&apos;s Community
                 Mirrorsmith. If nobody votes, the solver picks the board with
-                the most near-par routes, and the post says so.
+                the highest par (then most near-par routes), and the post says
+                so.
               </div>
               <button
                 className="btn btn-primary"
@@ -269,6 +271,19 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
               >
                 Build the first board
               </button>
+            </div>
+          )}
+          {data && data.entries.length > 0 && data.entries.length < 3 && (
+            <div
+              className="text-xs text-center"
+              style={{ color: 'var(--muted)' }}
+            >
+              Only {data.entries.length} board
+              {data.entries.length === 1 ? '' : 's'} so far.{' '}
+              <button className="link" onClick={() => setTab('build')}>
+                Forge yours
+              </button>{' '}
+              and give voters a choice.
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -308,6 +323,9 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
                       setTrying({
                         puzzle: e.puzzle,
                         title: `Board by u/${e.author}`,
+                        ...(e.author !== data.username && data.myVote !== e.id
+                          ? { voteId: e.id }
+                          : {}),
                       })
                     }
                   >
@@ -330,8 +348,8 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
           >
             Try a board before you vote. One vote per day; tap another board to
             move it. At 00:00 UTC the top-voted board becomes the Community
-            Mirrorsmith. With no votes, the solver picks the board with the most
-            near-par routes, and the post says so.
+            Mirrorsmith. With no votes, the solver picks the board with the
+            highest par (then most near-par routes), and the post says so.
           </div>
         </div>
       )}
@@ -340,6 +358,9 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
           puzzle={trying.puzzle}
           title={trying.title}
           onClose={() => setTrying(null)}
+          {...(trying.voteId !== undefined
+            ? { onVote: () => void vote(trying.voteId!) }
+            : {})}
         />
       )}
     </div>

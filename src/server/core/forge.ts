@@ -107,11 +107,16 @@ export const castVote = async (
   return null;
 };
 
-export type Pick = { board: StoredBoard; how: 'votes' | 'solver' };
+export type Pick = {
+  board: StoredBoard;
+  how: 'votes' | 'solver';
+  votes: number;
+  total: number;
+};
 
 /**
  * Board to publish for a day. With votes: the most-voted (ties go to the earliest submission).
- * With no votes at all: the board with the most near-par routes by the solver, then the earliest.
+ * With no votes at all: the solver's pick: highest par, then most near-par routes, then earliest.
  * The caller labels which rule picked it, so nothing looks voted when it wasn't.
  */
 export const pickBoard = async (day: string): Promise<Pick | null> => {
@@ -123,17 +128,25 @@ export const pickBoard = async (day: string): Promise<Pick | null> => {
   if (!top) return null;
   if (votesOf(top.score) > 0) {
     const board = await getBoard(top.member);
-    return board ? { board, how: 'votes' } : null;
+    return board
+      ? { board, how: 'votes', votes: votesOf(top.score), total: rows.length }
+      : null;
   }
   const raws = await redis.mGet(rows.map((r) => K.board(r.member)));
   const boards = raws
     .filter((r): r is string => !!r)
     .map((r) => JSON.parse(r) as StoredBoard);
+  // solver pick: the hardest board (par), then the most room for mirror golf, then the earliest
   boards.sort(
-    (a, b) => (b.routesNearPar ?? 0) - (a.routesNearPar ?? 0) || a.id - b.id
+    (a, b) =>
+      b.puzzle.par - a.puzzle.par ||
+      (b.routesNearPar ?? 0) - (a.routesNearPar ?? 0) ||
+      a.id - b.id
   );
   const board = boards[0];
-  return board ? { board, how: 'solver' } : null;
+  return board
+    ? { board, how: 'solver', votes: 0, total: boards.length }
+    : null;
 };
 
 export const boardCount = (day: string) => redis.zCard(K.votes(day));

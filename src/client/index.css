@@ -258,14 +258,16 @@ button {
 }
 
 /* feed card: on narrow but tall cards, stack the board above the text so it stays legible */
-@media (max-width: 440px) and (min-height: 380px) {
+@media (max-width: 440px) and (min-height: 440px) {
   .splash {
     flex-direction: column;
     gap: 0.5rem;
   }
   .splash-board {
     width: auto;
-    height: min(46vh, 86vw);
+    /* the board takes whatever the text block leaves, so the card never scrolls */
+    height: min(86vw, calc(100vh - 250px));
+    min-height: 120px;
     max-width: none;
   }
 }

@@ -15,10 +15,18 @@ type Props = {
   title: string;
   onClose: () => void;
   onSolved?: () => void;
+  /** shown once solved: vote for the board you just tried */
+  onVote?: () => void;
 };
 
 /** Play a board without saving anything: used to try Forge boards before voting or submitting. */
-export const TryBoard = ({ puzzle, title, onClose, onSolved }: Props) => {
+export const TryBoard = ({
+  puzzle,
+  title,
+  onClose,
+  onSolved,
+  onVote,
+}: Props) => {
   const [mirrors, setMirrors] = useState<Mirror[]>([]);
   const tr = useMemo(() => trace(puzzle, mirrors), [puzzle, mirrors]);
   const solved = tr.litCount === puzzle.crystals;
@@ -73,7 +81,21 @@ export const TryBoard = ({ puzzle, title, onClose, onSolved }: Props) => {
             Clear
           </button>
         )}
-        <button className="btn btn-primary" onClick={onClose}>
+        {solved && onVote && (
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              onVote();
+              onClose();
+            }}
+          >
+            Vote for this board
+          </button>
+        )}
+        <button
+          className={`btn ${solved && onVote ? 'btn-ghost' : 'btn-primary'}`}
+          onClick={onClose}
+        >
           {solved ? 'Done' : 'Back'}
         </button>
       </div>

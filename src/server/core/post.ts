@@ -53,7 +53,7 @@ const pinRouteThread = async (
   postId: Parameters<typeof reddit.submitComment>[0]['id'],
   number: number,
   par: number,
-  how?: 'votes' | 'solver'
+  pickLine?: string
 ) => {
   try {
     const comment = await reddit.submitComment({
@@ -62,14 +62,7 @@ const pinRouteThread = async (
         number > 0
           ? `**Mirrorsmith #${number} route thread** · par ${par}`
           : `**Community board route thread** · par ${par}`,
-        ...(how
-          ? [
-              '',
-              how === 'votes'
-                ? 'This board won yesterday’s Forge vote.'
-                : 'Nobody voted in yesterday’s Forge, so the solver picked the board with the most near-par routes (ties: earliest).',
-            ]
-          : []),
+        ...(pickLine ? ['', pickLine] : []),
         '',
         'Solved it? Tap **Post my result** on the result card to drop your score here.',
         'Your route is hidden behind a spoiler, so others can peek only when they want to.',
@@ -100,10 +93,13 @@ export const createCommunityPost = async (
   if (existing) return { id: existing, created: false };
   const pick = await pickBoard(fromDay);
   if (!pick) return null;
-  const { board, how } = pick;
+  const { board, how, votes, total } = pick;
+  const near = board.routesNearPar ?? 0;
   // say honestly how the board was chosen
   const howText =
-    how === 'votes' ? 'top-voted' : 'no votes yet, picked by the solver';
+    how === 'votes'
+      ? `top-voted, ${votes} vote${votes === 1 ? '' : 's'}`
+      : `no votes yet, solver pick: par ${board.puzzle.par}, ${near} near-par routes`;
   const post = await reddit.submitCustomPost({
     subredditName: context.subredditName!,
     title: `Community Mirrorsmith · ${formatDate(date)} · forged by u/${board.author} (${howText}) — par ${board.puzzle.par}`,
@@ -118,6 +114,10 @@ export const createCommunityPost = async (
     setPostForge(post.id, board.id),
     setCommunityPost(date, post.id),
   ]);
-  await pinRouteThread(post.id, 0, board.puzzle.par, how);
+  const pickLine =
+    how === 'votes'
+      ? `Top-voted (${votes} vote${votes === 1 ? '' : 's'}) of ${total} board${total === 1 ? '' : 's'} forged yesterday.`
+      : `No votes yesterday. The solver picked it from ${total} board${total === 1 ? '' : 's'} forged: highest par (${board.puzzle.par}), then most near-par routes (${near}), then earliest.`;
+  await pinRouteThread(post.id, 0, board.puzzle.par, pickLine);
   return { id: post.id, created: true };
 };
