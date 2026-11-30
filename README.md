@@ -37,7 +37,7 @@ The Forge sits behind a single flag (`FORGE_ENABLED` in `src/shared/glint.ts`).
 ## Daily loop
 
 - A new puzzle post appears every day at 00:00 UTC (scheduler). Puzzle numbers start at #1 on 2026-11-30.
-- Difficulty follows the week: **Monday gentle (6×6, 3 crystals, par 3) → Sunday fiendish (8×8, 6 crystals, par 5–6)**.
+- Difficulty follows the week: **Monday gentle (6×6, 3 crystals, par 2) → Sunday fiendish (8×8, 6 crystals, par 6–7)**.
 - Boards are generated deterministically from the date, so every player gets the same puzzle and the
   server can re-check every submitted solution.
 - Older posts stay playable as an archive. Archive solves go on that day's leaderboard but don't extend streaks.
@@ -67,7 +67,7 @@ so the server and every browser build the identical board.
 
 ## Fairness
 
-The client never decides the score. `/api/solve` rebuilds the day's puzzle from the date, re-traces the
+The client never decides the score. `/api/solve` loads the day's frozen board, re-traces the
 beam with the submitted mirrors, times the solve from the server's first sighting of your board, rejects anything that is not a full solve or that places mirrors on walls
 or crystals, and records only the first solve per user per day.
 
