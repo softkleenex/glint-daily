@@ -1,11 +1,17 @@
 import { context, reddit } from '@devvit/web/server';
-import { difficultyFor, generatePuzzle, todayUTC } from '../../shared/glint';
-import { getDailyPost, setDailyPost, setPostDate, setThread } from './store';
+import { difficultyFor, todayUTC } from '../../shared/glint';
+import {
+  dailyPuzzle,
+  getDailyPost,
+  setDailyPost,
+  setPostDate,
+  setThread,
+} from './store';
 import {
   getCommunityPost,
   setCommunityPost,
   setPostForge,
-  topBoard,
+  pickBoard,
 } from './forge';
 import { FORGE_ENABLED, addDays } from '../../shared/glint';
 
@@ -26,7 +32,7 @@ export const createDailyPost = async (
     const existing = await getDailyPost(date);
     if (existing) return { id: existing, created: false };
   }
-  const p = generatePuzzle(date);
+  const p = await dailyPuzzle(date); // freezes the board for this day
   const diff = difficultyFor(date);
   const post = await reddit.submitCustomPost({
     subredditName: context.subredditName!,
@@ -46,7 +52,8 @@ export const createDailyPost = async (
 const pinRouteThread = async (
   postId: Parameters<typeof reddit.submitComment>[0]['id'],
   number: number,
-  par: number
+  par: number,
+  how?: 'votes' | 'solver'
 ) => {
   try {
     const comment = await reddit.submitComment({
@@ -55,6 +62,14 @@ const pinRouteThread = async (
         number > 0
           ? `**Mirrorsmith #${number} route thread** · par ${par}`
           : `**Community board route thread** · par ${par}`,
+        ...(how
+          ? [
+              '',
+              how === 'votes'
+                ? 'This board won yesterday’s Forge vote.'
+                : 'Nobody voted in yesterday’s Forge, so the solver picked the board with the most near-par routes (ties: earliest).',
+            ]
+          : []),
         '',
         'Solved it? Tap **Post my result** on the result card to drop your score here.',
         'Your route is hidden behind a spoiler, so others can peek only when they want to.',
@@ -83,13 +98,17 @@ export const createCommunityPost = async (
   if (!FORGE_ENABLED) return null;
   const existing = await getCommunityPost(date);
   if (existing) return { id: existing, created: false };
-  const board = await topBoard(fromDay);
-  if (!board) return null;
+  const pick = await pickBoard(fromDay);
+  if (!pick) return null;
+  const { board, how } = pick;
+  // say honestly how the board was chosen
+  const howText =
+    how === 'votes' ? 'top-voted' : 'no votes yet, picked by the solver';
   const post = await reddit.submitCustomPost({
     subredditName: context.subredditName!,
-    title: `Community Mirrorsmith · ${formatDate(date)} · forged by u/${board.author} — par ${board.puzzle.par}`,
+    title: `Community Mirrorsmith · ${formatDate(date)} · forged by u/${board.author} (${howText}) — par ${board.puzzle.par}`,
     entry: 'default',
-    postData: { date, forgeId: board.id },
+    postData: { date, forgeId: board.id, pick: how },
     textFallback: {
       text: `A community-built Mirrorsmith board by u/${board.author}. Open on new Reddit or the app to play.`,
     },
@@ -99,6 +118,6 @@ export const createCommunityPost = async (
     setPostForge(post.id, board.id),
     setCommunityPost(date, post.id),
   ]);
-  await pinRouteThread(post.id, 0, board.puzzle.par);
+  await pinRouteThread(post.id, 0, board.puzzle.par, how);
   return { id: post.id, created: true };
 };

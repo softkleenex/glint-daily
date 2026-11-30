@@ -4,7 +4,6 @@ import {
   FORGE_ENABLED,
   addDays,
   emojiBoard,
-  generatePuzzle,
   isDate,
   stars,
   todayUTC,
@@ -28,6 +27,7 @@ import {
   getStats,
   getStreak,
   getDailyPost,
+  dailyPuzzle,
   claimComment,
   getThread,
   hasCommented,
@@ -78,7 +78,7 @@ const resolve = async (postId: string): Promise<Resolved> => {
         kind: 'community',
       };
   }
-  return { key: date, date, puzzle: generatePuzzle(date), kind: 'daily' };
+  return { key: date, date, puzzle: await dailyPuzzle(date), kind: 'daily' };
 };
 
 const formatTime = (ms: number) => {
@@ -126,6 +126,11 @@ api.get('/init', async (c) => {
       date,
       puzzle: r.puzzle,
       kind: r.kind,
+      pick:
+        context.postData?.pick === 'votes' ||
+        context.postData?.pick === 'solver'
+          ? context.postData.pick
+          : null,
       isToday: date === today,
       username: username ?? null,
       result,

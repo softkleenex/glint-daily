@@ -102,7 +102,9 @@ void test('stars', () => {
 });
 
 // Pinned boards: generation must be identical on every engine (server and every browser).
-// If the generator changes on purpose, update these and note that past boards change.
+// RULE: never edit a golden value for a date that has already been posted. Posted boards are
+// frozen in Redis (puzzle:<date>), but new installs and archives still regenerate from the date.
+// If the generator must change, branch by date (e.g. new rules only for dates after the change).
 void test('golden boards', () => {
   const golden: Record<string, string> = {
     '2026-11-30': 'eceeeeeecceweeeeeeeeeweeeeeweeeeweee',

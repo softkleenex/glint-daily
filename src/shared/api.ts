@@ -31,6 +31,8 @@ export type InitResponse = {
   /** the board this post shows (daily or community) */
   puzzle: Puzzle;
   kind: 'daily' | 'community';
+  /** how a community board was chosen */
+  pick: 'votes' | 'solver' | null;
   isToday: boolean;
   username: string | null;
   result: MyResult | null;

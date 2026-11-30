@@ -253,11 +253,22 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
         <div className="w-full max-w-[560px] flex flex-col gap-3">
           {!data && <div style={{ color: 'var(--muted)' }}>Loading…</div>}
           {data && data.entries.length === 0 && (
-            <div
-              className="text-sm text-center py-6"
-              style={{ color: 'var(--muted)' }}
-            >
-              No boards yet today. Forge the first one.
+            <div className="sheet p-5 flex flex-col items-center gap-3 text-center">
+              <div className="text-3xl" aria-hidden>
+                ⚒
+              </div>
+              <div className="font-extrabold">No boards forged today yet</div>
+              <div className="text-sm" style={{ color: 'var(--muted)' }}>
+                Build one and it competes for tomorrow&apos;s Community
+                Mirrorsmith. If nobody votes, the solver picks the board with
+                the most near-par routes, and the post says so.
+              </div>
+              <button
+                className="btn btn-primary"
+                onClick={() => setTab('build')}
+              >
+                Build the first board
+              </button>
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -318,8 +329,9 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
             style={{ color: 'var(--faint)' }}
           >
             Try a board before you vote. One vote per day; tap another board to
-            move it. At 00:00 UTC the leader (or, with no votes, the first board
-            forged) becomes the Community Mirrorsmith.
+            move it. At 00:00 UTC the top-voted board becomes the Community
+            Mirrorsmith. With no votes, the solver picks the board with the most
+            near-par routes, and the post says so.
           </div>
         </div>
       )}

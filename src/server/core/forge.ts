@@ -107,17 +107,33 @@ export const castVote = async (
   return null;
 };
 
+export type Pick = { board: StoredBoard; how: 'votes' | 'solver' };
+
 /**
- * Board to publish for a day: the most-voted one; ties (including "no votes yet") go to the
- * board submitted first, so a quiet day still gets its community board.
+ * Board to publish for a day. With votes: the most-voted (ties go to the earliest submission).
+ * With no votes at all: the board with the most near-par routes by the solver, then the earliest.
+ * The caller labels which rule picked it, so nothing looks voted when it wasn't.
  */
-export const topBoard = async (day: string): Promise<StoredBoard | null> => {
-  const rows = await redis.zRange(K.votes(day), 0, 0, {
+export const pickBoard = async (day: string): Promise<Pick | null> => {
+  const rows = await redis.zRange(K.votes(day), 0, MAX_LIST - 1, {
     by: 'rank',
     reverse: true,
   });
   const top = rows[0];
-  return top ? getBoard(top.member) : null;
+  if (!top) return null;
+  if (votesOf(top.score) > 0) {
+    const board = await getBoard(top.member);
+    return board ? { board, how: 'votes' } : null;
+  }
+  const raws = await redis.mGet(rows.map((r) => K.board(r.member)));
+  const boards = raws
+    .filter((r): r is string => !!r)
+    .map((r) => JSON.parse(r) as StoredBoard);
+  boards.sort(
+    (a, b) => (b.routesNearPar ?? 0) - (a.routesNearPar ?? 0) || a.id - b.id
+  );
+  const board = boards[0];
+  return board ? { board, how: 'solver' } : null;
 };
 
 export const boardCount = (day: string) => redis.zCard(K.votes(day));

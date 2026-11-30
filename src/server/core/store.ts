@@ -1,5 +1,10 @@
 import { redis } from '@devvit/web/server';
-import { addDays, type Mirror } from '../../shared/glint';
+import {
+  addDays,
+  generatePuzzle,
+  type Mirror,
+  type Puzzle,
+} from '../../shared/glint';
 import type { DayStats, LeaderRow, MyResult, Streak } from '../../shared/api';
 
 // Redis key layout (all scoped per subreddit installation by Devvit)
@@ -15,6 +20,7 @@ const K = {
   streak: (user: string) => `streak:${user}`,
   commented: (key: string, user: string) => `commented:${key}:${user}`,
   thread: (postId: string) => `post:${postId}:thread`,
+  puzzle: (date: string) => `puzzle:${date}`,
 };
 
 const TIME_CAP_S = 999_999;
@@ -209,3 +215,15 @@ export const hasCommented = async (key: string, user: string) =>
 export const setThread = (postId: string, commentId: string) =>
   redis.set(K.thread(postId), commentId);
 export const getThread = (postId: string) => redis.get(K.thread(postId));
+
+/**
+ * The daily board, frozen the first time the server needs it. Posted boards must never change
+ * when the generator is updated: results, leaderboards and saved progress all refer to it.
+ */
+export const dailyPuzzle = async (date: string): Promise<Puzzle> => {
+  const raw = await redis.get(K.puzzle(date));
+  if (raw) return JSON.parse(raw) as Puzzle;
+  const p = generatePuzzle(date);
+  await redis.set(K.puzzle(date), JSON.stringify(p));
+  return p;
+};
