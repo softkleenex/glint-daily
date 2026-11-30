@@ -1,0 +1,52 @@
+import type { Mirror } from './glint';
+
+export type MyResult = {
+  mirrors: number;
+  timeMs: number;
+  stars: 1 | 2 | 3;
+  rank: number | null;
+  solution: Mirror[];
+};
+
+export type Streak = { current: number; best: number; last: string | null };
+
+export type DayStats = {
+  solvers: number;
+  /** count of solvers per mirror total, e.g. { "4": 12, "5": 30 } */
+  distribution: Record<string, number>;
+  atPar: number;
+};
+
+export type LeaderRow = {
+  rank: number;
+  username: string;
+  mirrors: number;
+  timeMs: number;
+};
+
+export type InitResponse = {
+  type: 'init';
+  postId: string;
+  date: string;
+  isToday: boolean;
+  username: string | null;
+  result: MyResult | null;
+  progress: Mirror[];
+  streak: Streak;
+  stats: DayStats;
+  leaders: LeaderRow[];
+};
+
+export type SolveRequest = { mirrors: Mirror[]; timeMs: number };
+export type SolveResponse = {
+  type: 'solve';
+  result: MyResult;
+  streak: Streak;
+  stats: DayStats;
+  leaders: LeaderRow[];
+  firstSolve: boolean;
+};
+
+export type ProgressRequest = { mirrors: Mirror[] };
+export type ShareResponse = { type: 'share'; ok: boolean; message: string };
+export type ErrorResponse = { status: 'error'; message: string };

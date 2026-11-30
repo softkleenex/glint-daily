@@ -1,0 +1,417 @@
+import './index.css';
+
+import {
+  StrictMode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createRoot } from 'react-dom/client';
+import { showLoginPrompt, showShareSheet, showToast } from '@devvit/web/client';
+import type { InitResponse, SolveResponse } from '../shared/api';
+import {
+  difficultyFor,
+  generatePuzzle,
+  stars,
+  trace,
+  type Mirror,
+  type MirrorKind,
+} from '../shared/glint';
+import { Board } from './components/Board';
+import { ResultCard } from './components/ResultCard';
+import {
+  fetchInit,
+  formatDate,
+  formatTime,
+  postFlair,
+  postProgress,
+  postShareComment,
+  postSolve,
+  store,
+} from './lib/api';
+
+type Phase = 'playing' | 'result' | 'review';
+
+const nextKind = (k: MirrorKind | undefined): MirrorKind | null =>
+  k === undefined ? '/' : k === '/' ? '\\' : null;
+
+const Help = ({ onClose }: { onClose: () => void }) => (
+  <div
+    className="fixed inset-0 z-20 grid place-items-center p-4 fade"
+    style={{ background: 'rgba(5,7,20,0.72)' }}
+    onClick={onClose}
+  >
+    <div
+      className="sheet rise max-w-[360px] p-5 flex flex-col gap-3"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="text-lg font-extrabold">How to play</div>
+      <ul
+        className="flex flex-col gap-2 text-sm"
+        style={{ color: 'var(--muted)' }}
+      >
+        <li>
+          <b style={{ color: 'var(--text)' }}>Light every crystal.</b> The lamp
+          on the edge fires one beam.
+        </li>
+        <li>
+          <b style={{ color: 'var(--text)' }}>Tap a tile</b> to drop a mirror.
+          Tap again to flip it, a third time to remove it.
+        </li>
+        <li>
+          <b style={{ color: 'var(--text)' }}>Use as few mirrors as you can.</b>{' '}
+          Par is the proven minimum. Dark tiles block light.
+        </li>
+        <li>
+          <b style={{ color: 'var(--text)' }}>Lock it in</b> when you're happy.
+          Your first locked answer is your score for the day.
+        </li>
+      </ul>
+      <div className="text-xs" style={{ color: 'var(--faint)' }}>
+        A new board every day at 00:00 UTC. Monday is gentle, Sunday is
+        fiendish.
+      </div>
+      <button className="btn btn-primary self-center" onClick={onClose}>
+        Got it
+      </button>
+    </div>
+  </div>
+);
+
+export const App = () => {
+  const [init, setInit] = useState<InitResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [mirrors, setMirrors] = useState<Mirror[]>([]);
+  const [phase, setPhase] = useState<Phase>('playing');
+  const [solved, setSolved] = useState<SolveResponse | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const startRef = useRef<number | null>(null);
+  const saveTimer = useRef<number | null>(null);
+
+  const load = useCallback(() => {
+    fetchInit()
+      .then((data) => {
+        setInit(data);
+        if (data.result) {
+          setMirrors(data.result.solution);
+          setPhase('result');
+        } else {
+          setMirrors(data.progress);
+          const saved = Number(store.get(`glint:t:${data.date}`) ?? 0);
+          if (saved > 0) {
+            setElapsed(saved);
+            startRef.current = Date.now() - saved;
+          }
+        }
+      })
+      .catch((e: unknown) =>
+        setError(e instanceof Error ? e.message : 'Could not load')
+      );
+  }, []);
+  useEffect(load, [load]);
+
+  const puzzle = useMemo(
+    () => (init ? generatePuzzle(init.date) : null),
+    [init]
+  );
+  const diff = useMemo(() => (init ? difficultyFor(init.date) : null), [init]);
+  const tr = useMemo(
+    () => (puzzle ? trace(puzzle, mirrors) : null),
+    [puzzle, mirrors]
+  );
+  const allLit = !!puzzle && !!tr && tr.litCount === puzzle.crystals;
+
+  // timer: runs while playing, after the first tap
+  useEffect(() => {
+    if (phase !== 'playing' || startRef.current === null || !init) return;
+    const id = window.setInterval(() => {
+      const v = Date.now() - (startRef.current ?? Date.now());
+      setElapsed(v);
+      store.set(`glint:t:${init.date}`, String(v));
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [phase, init, mirrors.length]);
+
+  const tap = useCallback(
+    (x: number, y: number) => {
+      if (phase !== 'playing') return;
+      if (startRef.current === null) startRef.current = Date.now();
+      setMirrors((prev) => {
+        const cur = prev.find((m) => m.x === x && m.y === y);
+        const rest = prev.filter((m) => m !== cur);
+        const k = nextKind(cur?.k);
+        const next = k ? [...rest, { x, y, k }] : rest;
+        if (init?.username) {
+          if (saveTimer.current) window.clearTimeout(saveTimer.current);
+          saveTimer.current = window.setTimeout(
+            () => void postProgress(next).catch(() => {}),
+            900
+          );
+        }
+        return next;
+      });
+    },
+    [phase, init]
+  );
+
+  const lockIn = async () => {
+    if (!init || !puzzle) return;
+    if (!init.username) {
+      showLoginPrompt();
+      return;
+    }
+    setBusy('solve');
+    try {
+      const timeMs = startRef.current ? Date.now() - startRef.current : 1000;
+      const res = await postSolve(mirrors, timeMs);
+      setSolved(res);
+      setInit({
+        ...init,
+        result: res.result,
+        streak: res.streak,
+        stats: res.stats,
+        leaders: res.leaders,
+      });
+      setPhase('result');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not save');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const shareText = () => {
+    if (!init?.result || !puzzle) return '';
+    const s = init.result.stars;
+    return `Glint #${puzzle.number} ${'★'.repeat(s)}${'☆'.repeat(3 - s)} — ${init.result.mirrors} mirrors (par ${puzzle.par}) in ${formatTime(init.result.timeMs)}`;
+  };
+
+  const runAction = async (
+    name: string,
+    fn: () => Promise<{ ok: boolean; message: string }>
+  ) => {
+    setBusy(name);
+    try {
+      const r = await fn();
+      showToast(r.message);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Something went wrong');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (error) {
+    return (
+      <div className="h-full grid place-items-center p-6 text-center">
+        <div className="flex flex-col gap-3 items-center">
+          <div className="wordmark text-3xl">Glint</div>
+          <div style={{ color: 'var(--muted)' }}>
+            The light flickered: {error}
+          </div>
+          <button
+            className="btn btn-ghost"
+            onClick={() => {
+              setError(null);
+              load();
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!init || !puzzle || !tr || !diff) {
+    return (
+      <div className="h-full grid place-items-center">
+        <div className="wordmark text-3xl beam-end">Glint</div>
+      </div>
+    );
+  }
+
+  const over = mirrors.length - puzzle.par;
+  const hint =
+    mirrors.length === 0
+      ? 'Tap a tile on the beam to bend the light'
+      : tr.litCount === 0
+        ? 'Steer the beam into the dashed crystals'
+        : `${tr.litCount} of ${puzzle.crystals} lit — keep bending`;
+
+  return (
+    <div className="h-full flex flex-col items-center px-3 pt-3 pb-3 gap-2 max-w-[560px] mx-auto">
+      {/* header */}
+      <header className="w-full flex items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="wordmark text-2xl">Glint</span>
+          <span className="text-sm truncate" style={{ color: 'var(--muted)' }}>
+            #{puzzle.number} · {formatDate(init.date)}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          {!init.isToday && <span className="chip">Archive</span>}
+          <span className="chip">{diff.label}</span>
+          <button
+            className="icon-btn"
+            aria-label="How to play"
+            onClick={() => setHelp(true)}
+          >
+            ?
+          </button>
+        </div>
+      </header>
+
+      {/* hud */}
+      <div className="w-full flex items-center justify-between gap-2 text-sm">
+        <span className="chip" aria-live="polite">
+          <span style={{ color: allLit ? 'var(--good)' : 'var(--crystal)' }}>
+            ⬢
+          </span>
+          {tr.litCount}/{puzzle.crystals} lit
+        </span>
+        <span className="chip">
+          <span style={{ color: 'var(--mirror)' }}>⟋</span>
+          {mirrors.length} mirror{mirrors.length === 1 ? '' : 's'} · par{' '}
+          {puzzle.par}
+        </span>
+        <span className="chip tabular-nums">
+          ⏱{' '}
+          {formatTime(
+            phase === 'playing' ? elapsed : (init.result?.timeMs ?? elapsed)
+          )}
+        </span>
+      </div>
+
+      {/* board + footer, centred as one block */}
+      <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-2">
+        <div
+          className="relative min-h-0 w-full flex items-center justify-center"
+          style={{ flex: '0 1 auto', aspectRatio: '1 / 1', maxHeight: '100%' }}
+        >
+          <Board
+            puzzle={puzzle}
+            mirrors={mirrors}
+            onTap={tap}
+            interactive={phase === 'playing'}
+            hintEnd={phase === 'playing' && !allLit && mirrors.length < 2}
+            className="max-h-full max-w-full aspect-square h-full"
+          />
+          {phase === 'result' && init.result && (
+            <div
+              className="fixed inset-0 z-10 flex flex-col overflow-y-auto p-3 fade"
+              style={{
+                background: 'rgba(8,10,28,0.72)',
+                alignItems: 'center',
+                justifyContent: 'safe center',
+              }}
+            >
+              <ResultCard
+                puzzle={puzzle}
+                result={init.result}
+                streak={init.streak}
+                stats={init.stats}
+                leaders={init.leaders}
+                username={init.username}
+                isToday={init.isToday}
+                busy={busy}
+                onComment={() => void runAction('comment', postShareComment)}
+                onFlair={() => void runAction('flair', postFlair)}
+                onShare={() =>
+                  void showShareSheet({
+                    title: `Glint #${puzzle.number}`,
+                    text: shareText(),
+                  }).catch(() => {})
+                }
+                onViewBoard={() => setPhase('review')}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* footer */}
+        <footer className="w-full min-h-[3.25rem] flex items-center justify-center gap-2">
+          {phase === 'playing' && !allLit && (
+            <>
+              <span
+                className="text-sm text-center flex-1"
+                style={{ color: 'var(--muted)' }}
+              >
+                {hint}
+              </span>
+              {mirrors.length > 0 && (
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => setMirrors([])}
+                >
+                  Clear
+                </button>
+              )}
+            </>
+          )}
+          {phase === 'playing' && allLit && (
+            <div className="flex items-center gap-3 rise">
+              <div className="text-sm leading-tight">
+                <div
+                  className="font-extrabold"
+                  style={{ color: 'var(--good)' }}
+                >
+                  All lit with {mirrors.length}!{' '}
+                  {'★'.repeat(stars(mirrors.length, puzzle.par))}
+                </div>
+                <div style={{ color: 'var(--muted)' }}>
+                  {over > 0
+                    ? `Par is ${puzzle.par}. Trim more, or…`
+                    : over === 0
+                      ? 'That matches par.'
+                      : 'Under par?! Lock it in!'}
+                </div>
+              </div>
+              <button
+                className="btn btn-primary"
+                onClick={() => void lockIn()}
+                disabled={busy !== null}
+              >
+                {busy === 'solve'
+                  ? 'Saving…'
+                  : init.username
+                    ? 'Lock it in'
+                    : 'Log in to lock in'}
+              </button>
+            </div>
+          )}
+          {phase === 'review' && (
+            <button
+              className="btn btn-ghost"
+              onClick={() => setPhase('result')}
+            >
+              Back to results
+            </button>
+          )}
+          {phase === 'result' && solved && !solved.firstSolve && (
+            <span className="text-xs" style={{ color: 'var(--faint)' }}>
+              Your first locked answer is the one that counts.
+            </span>
+          )}
+        </footer>
+      </div>
+
+      {help && (
+        <Help
+          onClose={() => {
+            setHelp(false);
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>
+);
