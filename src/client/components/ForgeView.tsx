@@ -11,6 +11,7 @@ import {
 } from '../../shared/glint';
 import { fetchForge, postForgeSubmit, postForgeVote, store } from '../lib/api';
 import { Board } from './Board';
+import { TryBoard } from './TryBoard';
 
 type Tool = 'crystal' | 'wall' | 'lamp';
 const n = FORGE_SIZE;
@@ -52,6 +53,10 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
   const [tool, setTool] = useState<Tool>('crystal');
   const [data, setData] = useState<ForgeResponse | null>(null);
   const [busy, setBusy] = useState(false);
+  const [trying, setTrying] = useState<{
+    puzzle: Puzzle;
+    title: string;
+  } | null>(null);
 
   const refresh = useCallback(() => {
     fetchForge()
@@ -217,6 +222,16 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
             >
               Clear
             </button>
+            {check.ok && (
+              <button
+                className="btn btn-ghost"
+                onClick={() =>
+                  setTrying({ puzzle: check.puzzle, title: 'Test your board' })
+                }
+              >
+                Test it
+              </button>
+            )}
             <button
               className="btn btn-primary"
               disabled={!check.ok || busy || submitted}
@@ -266,10 +281,27 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
                       className="truncate"
                       style={{ color: 'var(--muted)' }}
                     >
-                      u/{e.author} · par {e.puzzle.par}
+                      u/{e.author}
                     </span>
                     <span className="font-bold tabular-nums">{e.votes}▲</span>
                   </div>
+                  <div
+                    className="text-[0.7rem] -mt-1"
+                    style={{ color: 'var(--faint)' }}
+                  >
+                    par {e.puzzle.par} · {e.routesNearPar} routes at par+1
+                  </div>
+                  <button
+                    className="btn btn-ghost !py-1.5 !text-sm"
+                    onClick={() =>
+                      setTrying({
+                        puzzle: e.puzzle,
+                        title: `Board by u/${e.author}`,
+                      })
+                    }
+                  >
+                    Try it
+                  </button>
                   <button
                     className={`btn ${voted ? 'btn-primary' : 'btn-ghost'} !py-1.5 !text-sm`}
                     disabled={mine}
@@ -285,10 +317,18 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
             className="text-xs text-center"
             style={{ color: 'var(--faint)' }}
           >
-            One vote per day; tap another board to move it. Voting closes at
-            00:00 UTC.
+            Try a board before you vote. One vote per day; tap another board to
+            move it. At 00:00 UTC the leader (or, with no votes, the first board
+            forged) becomes the Community Mirrorsmith.
           </div>
         </div>
+      )}
+      {trying && (
+        <TryBoard
+          puzzle={trying.puzzle}
+          title={trying.title}
+          onClose={() => setTrying(null)}
+        />
       )}
     </div>
   );

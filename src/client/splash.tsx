@@ -5,13 +5,14 @@ import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { InitResponse } from '../shared/api';
 import {
+  FORGE_ENABLED,
   difficultyFor,
   generatePuzzle,
   isDate,
   todayUTC,
 } from '../shared/glint';
 import { Board } from './components/Board';
-import { fetchInit, formatDate } from './lib/api';
+import { fetchInit, formatDate, store } from './lib/api';
 
 const readPostData = (): { date?: unknown; forgeId?: unknown } => {
   try {
@@ -105,6 +106,20 @@ export const Splash = () => {
         </div>
         {init && init.streak.current > 0 && (
           <span className="chip self-start">streak {init.streak.current}</span>
+        )}
+        {FORGE_ENABLED && init && (
+          <button
+            className="link self-start !text-xs !text-[var(--beam)]"
+            onClick={(e) => {
+              store.set('mirrorsmith:openForge', '1');
+              requestExpandedMode(e.nativeEvent, 'game');
+            }}
+          >
+            ⚒{' '}
+            {init.forgeCount === 0
+              ? 'Forge tomorrow’s board'
+              : `${init.forgeCount} board${init.forgeCount === 1 ? '' : 's'} forged today · vote`}
+          </button>
         )}
         <button
           className="btn btn-primary self-start mt-1"

@@ -61,7 +61,12 @@ forge.post('/submit', async (c) => {
   // the server re-runs the same checks as the editor, including the solver
   const check = checkForge(body, day);
   if (!check.ok) return reply(false, check.reason);
-  const id = await submitBoard(day, username, check.puzzle);
+  const id = await submitBoard(
+    day,
+    username,
+    check.puzzle,
+    check.routesNearPar
+  );
   if (id === null) return reply(false, 'You already forged a board today');
   return reply(true, 'Board submitted. Voting is open until 00:00 UTC', id);
 });

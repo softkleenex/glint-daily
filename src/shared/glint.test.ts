@@ -155,6 +155,15 @@ void test('forge check accepts a real board and rejects bad ones', () => {
     checkForge({ tiles: onLine, emitter: { x: 0, y: 0, dir: 0 } }, 'd').ok,
     false
   );
+  // open board (no walls, scattered crystals) is rejected
+  const open = new Array<'empty' | 'wall' | 'crystal'>(n * n).fill('empty');
+  open[2 * n + 4] = 'crystal';
+  open[4 * n + 1] = 'crystal';
+  open[5 * n + 5] = 'crystal';
+  assert.equal(
+    checkForge({ tiles: open, emitter: { x: 0, y: 0, dir: 0 } }, 'd').ok,
+    false
+  );
   const few = new Array<'empty'>(n * n).fill('empty');
   assert.equal(
     checkForge({ tiles: few, emitter: { x: 0, y: 0, dir: 0 } }, 'd').ok,

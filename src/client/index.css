@@ -265,7 +265,7 @@ button {
   }
   .splash-board {
     width: auto;
-    height: min(58vh, 92vw);
+    height: min(46vh, 86vw);
     max-width: none;
   }
 }

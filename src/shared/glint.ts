@@ -563,9 +563,12 @@ export const FORGE_SIZE = 6;
 export const FORGE_RULES = {
   minCrystals: 3,
   maxCrystals: 6,
+  minWalls: 2,
   maxWalls: 12,
   minPar: 2,
   maxPar: 7,
+  /** more routes than this at par+1 means the board has no real shape */
+  maxRoutesNearPar: 24,
 };
 
 export type ForgeDraft = {
@@ -613,6 +616,11 @@ export const checkForge = (draft: unknown, date: string): ForgeCheck => {
     return { ok: false, reason: `Add at least ${R.minCrystals} crystals` };
   if (crystals > R.maxCrystals)
     return { ok: false, reason: `At most ${R.maxCrystals} crystals` };
+  if (walls < R.minWalls)
+    return {
+      ok: false,
+      reason: `Add at least ${R.minWalls} walls to shape the light`,
+    };
   if (walls > R.maxWalls)
     return { ok: false, reason: `At most ${R.maxWalls} walls` };
   if (t[slot.y * n + slot.x] === 'wall')
@@ -648,8 +656,11 @@ export const checkForge = (draft: unknown, date: string): ForgeCheck => {
   if (par > R.maxPar)
     return { ok: false, reason: `Too long: par must be ${R.maxPar} or less` };
   const counts = countSolutions(puzzle, par + 1, 200_000);
-  if (counts.capped)
-    return { ok: false, reason: 'Too open: add walls to give it shape' };
+  if (counts.capped || (counts.byMirrors[par + 1] ?? 0) > R.maxRoutesNearPar)
+    return {
+      ok: false,
+      reason: 'Too open: almost any route works. Add walls to give it shape',
+    };
   puzzle.par = par;
   return {
     ok: true,

@@ -42,6 +42,8 @@ export type InitResponse = {
   subredditName: string | null;
   /** the player already posted their result comment */
   commented: boolean;
+  /** boards submitted to today's Forge */
+  forgeCount: number;
 };
 
 export type SolveRequest = { mirrors: Mirror[]; timeMs: number };
@@ -63,6 +65,7 @@ export type ForgeEntry = {
   author: string;
   votes: number;
   puzzle: Puzzle;
+  routesNearPar: number;
 };
 export type ForgeResponse = {
   type: 'forge';

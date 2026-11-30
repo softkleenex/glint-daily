@@ -13,7 +13,18 @@ const K = {
   postForge: (postId: string) => `post:${postId}:forge`,
 };
 
-type StoredBoard = { id: number; author: string; day: string; puzzle: Puzzle };
+type StoredBoard = {
+  id: number;
+  author: string;
+  day: string;
+  puzzle: Puzzle;
+  routesNearPar?: number;
+};
+
+// Sorted-set score = votes * VOTE + tie-break, so ties go to the board submitted first.
+const VOTE = 100_000;
+const tieBreak = (id: number) => VOTE - 1 - (id % (VOTE - 1));
+const votesOf = (score: number) => Math.floor(score / VOTE);
 const MAX_LIST = 30;
 
 export const getBoard = async (
@@ -37,7 +48,8 @@ export const myVote = async (day: string, user: string) => {
 export const submitBoard = async (
   day: string,
   user: string,
-  puzzle: Puzzle
+  puzzle: Puzzle,
+  routesNearPar: number
 ): Promise<number | null> => {
   if (await redis.hGet(K.mine(day), user)) return null;
   const id = await redis.incrBy(K.seq, 1);
@@ -48,9 +60,10 @@ export const submitBoard = async (
     author: user,
     day,
     puzzle: { ...puzzle, forgeId: id, author: user },
+    routesNearPar,
   };
   await redis.set(K.board(id), JSON.stringify(stored));
-  await redis.zAdd(K.votes(day), { member: String(id), score: 0 });
+  await redis.zAdd(K.votes(day), { member: String(id), score: tieBreak(id) });
   return id;
 };
 
@@ -66,7 +79,13 @@ export const listBoards = async (day: string): Promise<ForgeEntry[]> => {
     const raw = raws[i];
     if (!raw) return;
     const b = JSON.parse(raw) as StoredBoard;
-    out.push({ id: b.id, author: b.author, votes: r.score, puzzle: b.puzzle });
+    out.push({
+      id: b.id,
+      author: b.author,
+      votes: votesOf(r.score),
+      puzzle: b.puzzle,
+      routesNearPar: b.routesNearPar ?? 0,
+    });
   });
   return out;
 };
@@ -83,21 +102,25 @@ export const castVote = async (
   const prev = await redis.hGet(K.myVote(day), user);
   if (prev === String(id)) return null;
   await redis.hSet(K.myVote(day), { [user]: String(id) });
-  if (prev) await redis.zIncrBy(K.votes(day), prev, -1);
-  await redis.zIncrBy(K.votes(day), String(id), 1);
+  if (prev) await redis.zIncrBy(K.votes(day), prev, -VOTE);
+  await redis.zIncrBy(K.votes(day), String(id), VOTE);
   return null;
 };
 
-/** Highest-voted board of a day (needs at least one vote). */
+/**
+ * Board to publish for a day: the most-voted one; ties (including "no votes yet") go to the
+ * board submitted first, so a quiet day still gets its community board.
+ */
 export const topBoard = async (day: string): Promise<StoredBoard | null> => {
   const rows = await redis.zRange(K.votes(day), 0, 0, {
     by: 'rank',
     reverse: true,
   });
   const top = rows[0];
-  if (!top || top.score < 1) return null;
-  return getBoard(top.member);
+  return top ? getBoard(top.member) : null;
 };
+
+export const boardCount = (day: string) => redis.zCard(K.votes(day));
 
 export const getCommunityPost = (day: string) =>
   redis.get(K.communityPost(day));

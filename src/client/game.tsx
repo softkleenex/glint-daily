@@ -110,6 +110,11 @@ export const App = () => {
     fetchInit(true)
       .then((data) => {
         setInit(data);
+        // the feed card's "vote in the Forge" link asks us to open the Forge straight away
+        if (store.get('mirrorsmith:openForge') === '1') {
+          store.set('mirrorsmith:openForge', '0');
+          setForgeOpen(true);
+        }
         if (data.result) {
           setMirrors(data.result.solution);
           setPhase('result');
@@ -302,12 +307,11 @@ export const App = () => {
         <div className="flex items-center gap-1.5 shrink-0">
           {FORGE_ENABLED && (
             <button
-              className="icon-btn"
+              className="chip !text-[var(--beam)] !border-[var(--beam)]"
               aria-label="Open the Forge: build a board"
-              title="Forge"
               onClick={() => setForgeOpen(true)}
             >
-              ⚒
+              ⚒ Forge
             </button>
           )}
           <button

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { context, reddit } from '@devvit/web/server';
 import {
+  FORGE_ENABLED,
   addDays,
   emojiBoard,
   generatePuzzle,
@@ -36,7 +37,7 @@ import {
   recordResult,
   saveProgress,
 } from '../core/store';
-import { getBoard, getPostForge } from '../core/forge';
+import { boardCount, getBoard, getPostForge } from '../core/forge';
 import type { Puzzle } from '../../shared/glint';
 
 export const api = new Hono();
@@ -106,6 +107,7 @@ api.get('/init', async (c) => {
       leaders,
       yesterdayPostId,
       commented,
+      forgeCount,
     ] = await Promise.all([
       username ? getResult(key, username) : Promise.resolve(null),
       username ? getProgress(key, username) : Promise.resolve([]),
@@ -116,6 +118,7 @@ api.get('/init', async (c) => {
       getLeaders(key),
       getDailyPost(addDays(date, -1)),
       username ? hasCommented(key, username) : Promise.resolve(false),
+      FORGE_ENABLED ? boardCount(today) : Promise.resolve(0),
     ]);
     return c.json<InitResponse>({
       type: 'init',
@@ -133,6 +136,7 @@ api.get('/init', async (c) => {
       yesterdayPostId: yesterdayPostId ?? null,
       subredditName: context.subredditName ?? null,
       commented,
+      forgeCount,
     });
   } catch (error) {
     console.error('init failed', error);

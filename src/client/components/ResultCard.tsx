@@ -204,22 +204,20 @@ export const ResultCard = (p: Props) => {
               : 'Post my result + hidden route'}
           </button>
         )}
-        <div className="flex gap-2">
-          <button className="btn btn-ghost" onClick={p.onShare}>
+        {p.onForge && (
+          <button className="btn btn-ghost" onClick={p.onForge}>
+            ⚒ Forge tomorrow&apos;s board
+          </button>
+        )}
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
+          <button className="link" onClick={p.onShare}>
             Share
           </button>
           {!p.commented && (
-            <button className="btn btn-ghost" onClick={p.onComments}>
+            <button className="link" onClick={p.onComments}>
               See routes
             </button>
           )}
-          {p.onForge && (
-            <button className="btn btn-ghost" onClick={p.onForge}>
-              ⚒ Forge
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
           <button className="link" onClick={p.onViewBoard}>
             View my board
           </button>
