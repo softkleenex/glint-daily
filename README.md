@@ -75,7 +75,7 @@ or crystals, and records only the first solve per user per day.
 
 ```
 src/shared/glint.ts      puzzle model, beam tracer, seeded generator, optimal solver (0-1 BFS)
-src/shared/glint.test.ts generator/solver/validator tests (120 consecutive days)
+src/shared/glint.test.ts generator/solver/validator tests (366 consecutive days)
 src/server/              Hono routes: /api/init, /api/solve, /api/progress, /api/share-comment, /api/flair,
                          /api/forge (list, submit, vote), community post creation,
                          daily scheduler, install trigger, mod menu "Mirrorsmith: post today's puzzle"
