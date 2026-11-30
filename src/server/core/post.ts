@@ -99,7 +99,7 @@ export const createCommunityPost = async (
   const howText =
     how === 'votes'
       ? `top-voted, ${votes} vote${votes === 1 ? '' : 's'}`
-      : `no votes yet, solver pick: par ${board.puzzle.par}, ${near} near-par routes`;
+      : `picked by the solver (no votes): par ${board.puzzle.par}, ${near} near-par routes`;
   const post = await reddit.submitCustomPost({
     subredditName: context.subredditName!,
     title: `Community Mirrorsmith · ${formatDate(date)} · forged by u/${board.author} (${howText}) — par ${board.puzzle.par}`,
@@ -117,7 +117,7 @@ export const createCommunityPost = async (
   const pickLine =
     how === 'votes'
       ? `Top-voted (${votes} vote${votes === 1 ? '' : 's'}) of ${total} board${total === 1 ? '' : 's'} forged yesterday.`
-      : `No votes yesterday. The solver picked it from ${total} board${total === 1 ? '' : 's'} forged: highest par (${board.puzzle.par}), then most near-par routes (${near}), then earliest.`;
+      : `No votes yesterday. The solver picked it from ${total} board${total === 1 ? '' : 's'} forged: highest par (${board.puzzle.par}), then a golfable number of near-par routes (${near}), then earliest.`;
   await pinRouteThread(post.id, 0, board.puzzle.par, pickLine);
   return { id: post.id, created: true };
 };

@@ -262,7 +262,7 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
               <div className="text-sm" style={{ color: 'var(--muted)' }}>
                 Build one and it competes for tomorrow&apos;s Community
                 Mirrorsmith. If nobody votes, the solver picks the board with
-                the highest par (then most near-par routes), and the post says
+                the highest par (then 3–12 near-par routes), and the post says
                 so.
               </div>
               <button
@@ -349,7 +349,7 @@ export const ForgeView = ({ onClose, loggedIn }: Props) => {
             Try a board before you vote. One vote per day; tap another board to
             move it. At 00:00 UTC the top-voted board becomes the Community
             Mirrorsmith. With no votes, the solver picks the board with the
-            highest par (then most near-par routes), and the post says so.
+            highest par (then 3–12 near-par routes), and the post says so.
           </div>
         </div>
       )}

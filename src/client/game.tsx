@@ -299,7 +299,7 @@ export const App = () => {
           </span>
           <span className="text-xs truncate" style={{ color: 'var(--muted)' }}>
             {init.kind === 'community'
-              ? `forged by u/${puzzle.author ?? '?'} · ${init.pick === 'solver' ? 'picked by solver, no votes yet' : init.pick === 'votes' ? 'top-voted' : formatDate(init.date)}`
+              ? `forged by u/${puzzle.author ?? '?'} · ${init.pick === 'solver' ? 'picked by the solver (no votes)' : init.pick === 'votes' ? 'top-voted' : formatDate(init.date)}`
               : `#${puzzle.number} · ${formatDate(init.date)} · ${diff.label}`}
             {!init.isToday && ' · archive'}
           </span>

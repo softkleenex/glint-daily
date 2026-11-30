@@ -107,6 +107,12 @@ export const castVote = async (
   return null;
 };
 
+/** 0 when par+1 has 3-12 routes (room to golf, still shaped), else distance from that band. */
+const golfScore = (b: StoredBoard) => {
+  const r = b.routesNearPar ?? 0;
+  return r < 3 ? 3 - r : r > 12 ? r - 12 : 0;
+};
+
 export type Pick = {
   board: StoredBoard;
   how: 'votes' | 'solver';
@@ -116,7 +122,7 @@ export type Pick = {
 
 /**
  * Board to publish for a day. With votes: the most-voted (ties go to the earliest submission).
- * With no votes at all: the solver's pick: highest par, then most near-par routes, then earliest.
+ * With no votes at all: the solver's pick: highest par, then 3-12 routes at par+1, then earliest.
  * The caller labels which rule picked it, so nothing looks voted when it wasn't.
  */
 export const pickBoard = async (day: string): Promise<Pick | null> => {
@@ -139,9 +145,7 @@ export const pickBoard = async (day: string): Promise<Pick | null> => {
   // solver pick: the hardest board (par), then the most room for mirror golf, then the earliest
   boards.sort(
     (a, b) =>
-      b.puzzle.par - a.puzzle.par ||
-      (b.routesNearPar ?? 0) - (a.routesNearPar ?? 0) ||
-      a.id - b.id
+      b.puzzle.par - a.puzzle.par || golfScore(a) - golfScore(b) || a.id - b.id
   );
   const board = boards[0];
   return board

@@ -27,8 +27,8 @@ achievable). Stars: on or under par = 3, one over = 2, more = 1.
 3. **Submit** (one board per player per day). The server re-runs the same checks.
 4. **Vote**: one vote per day, movable, not for your own board.
 5. At 00:00 UTC the top-voted board is posted as **Community Mirrorsmith, forged by u/maker**, with its
-   own leaderboard and route thread. With no votes, the solver picks the board with the highest par, then the most
-   near-par routes (ties: earliest), and the title and pinned comment state that it was picked by the solver.
+   own leaderboard and route thread. With no votes, the solver picks the board with the highest par, then one with
+   3–12 routes one mirror over par (ties: earliest), and the title and pinned comment state that it was picked by the solver.
    Daily boards are frozen in Redis when first posted, so generator updates never change a posted board. Moderators can also post the current leader from the subreddit menu
    ("Mirrorsmith: post the Forge leader now").
 

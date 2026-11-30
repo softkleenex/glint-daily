@@ -90,7 +90,7 @@ export const Splash = () => {
             style={{ color: 'var(--muted)' }}
           >
             {isCommunity
-              ? `forged by u/${puzzle?.author ?? '…'} · ${init?.pick === 'solver' ? 'no votes yet, picked by solver' : init?.pick === 'votes' ? 'top-voted' : formatDate(date)}`
+              ? `forged by u/${puzzle?.author ?? '…'} · ${init?.pick === 'solver' ? 'picked by the solver (no votes)' : init?.pick === 'votes' ? 'top-voted' : formatDate(date)}`
               : `#${generated.number} · ${formatDate(date)} · ${diff.label}`}
           </div>
         </div>
