@@ -9,7 +9,12 @@ import {
   useState,
 } from 'react';
 import { createRoot } from 'react-dom/client';
-import { showLoginPrompt, showShareSheet, showToast } from '@devvit/web/client';
+import {
+  navigateTo,
+  showLoginPrompt,
+  showShareSheet,
+  showToast,
+} from '@devvit/web/client';
 import type { InitResponse, SolveResponse } from '../shared/api';
 import {
   difficultyFor,
@@ -31,6 +36,7 @@ import {
   postSolve,
   store,
 } from './lib/api';
+import { isMuted, playChime, playTick, setMuted } from './lib/sound';
 
 type Phase = 'playing' | 'result' | 'review';
 
@@ -89,7 +95,12 @@ export const App = () => {
   const [busy, setBusy] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const startRef = useRef<number | null>(null);
+  const [muted, setMutedState] = useState(isMuted);
+  const [celebrate, setCelebrate] = useState(0);
+  const [history, setHistory] = useState<Mirror[][]>([]);
+  // timer only runs after the first tap of this visit and pauses while the tab is hidden
+  const startedRef = useRef(false);
+  const elapsedRef = useRef(0);
   const saveTimer = useRef<number | null>(null);
 
   const load = useCallback(() => {
@@ -103,8 +114,8 @@ export const App = () => {
           setMirrors(data.progress);
           const saved = Number(store.get(`glint:t:${data.date}`) ?? 0);
           if (saved > 0) {
+            elapsedRef.current = saved;
             setElapsed(saved);
-            startRef.current = Date.now() - saved;
           }
         }
       })
@@ -125,38 +136,65 @@ export const App = () => {
   );
   const allLit = !!puzzle && !!tr && tr.litCount === puzzle.crystals;
 
-  // timer: runs while playing, after the first tap
+  // timer: accumulates only while playing, started, and visible
   useEffect(() => {
-    if (phase !== 'playing' || startRef.current === null || !init) return;
+    if (phase !== 'playing' || !init) return;
+    let last = Date.now();
     const id = window.setInterval(() => {
-      const v = Date.now() - (startRef.current ?? Date.now());
-      setElapsed(v);
-      store.set(`glint:t:${init.date}`, String(v));
+      const now = Date.now();
+      if (startedRef.current && document.visibilityState === 'visible') {
+        elapsedRef.current += now - last;
+        setElapsed(elapsedRef.current);
+        store.set(`glint:t:${init.date}`, String(elapsedRef.current));
+      }
+      last = now;
     }, 500);
     return () => window.clearInterval(id);
-  }, [phase, init, mirrors.length]);
+  }, [phase, init]);
+
+  const commit = useCallback(
+    (next: Mirror[]) => {
+      if (!puzzle) return;
+      const wasLit = trace(puzzle, mirrors).litCount === puzzle.crystals;
+      const nowTrace = trace(puzzle, next);
+      if (!wasLit && nowTrace.litCount === puzzle.crystals) {
+        setCelebrate((c) => c + 1);
+        playChime(nowTrace.order.length);
+      } else {
+        playTick();
+      }
+      setHistory((h) => [...h.slice(-49), mirrors]);
+      setMirrors(next);
+      if (init?.username) {
+        if (saveTimer.current) window.clearTimeout(saveTimer.current);
+        saveTimer.current = window.setTimeout(
+          () => void postProgress(next).catch(() => {}),
+          900
+        );
+      }
+    },
+    [puzzle, mirrors, init]
+  );
 
   const tap = useCallback(
     (x: number, y: number) => {
       if (phase !== 'playing') return;
-      if (startRef.current === null) startRef.current = Date.now();
-      setMirrors((prev) => {
-        const cur = prev.find((m) => m.x === x && m.y === y);
-        const rest = prev.filter((m) => m !== cur);
-        const k = nextKind(cur?.k);
-        const next = k ? [...rest, { x, y, k }] : rest;
-        if (init?.username) {
-          if (saveTimer.current) window.clearTimeout(saveTimer.current);
-          saveTimer.current = window.setTimeout(
-            () => void postProgress(next).catch(() => {}),
-            900
-          );
-        }
-        return next;
-      });
+      startedRef.current = true;
+      const cur = mirrors.find((m) => m.x === x && m.y === y);
+      const rest = mirrors.filter((m) => m !== cur);
+      const k = nextKind(cur?.k);
+      commit(k ? [...rest, { x, y, k }] : rest);
     },
-    [phase, init]
+    [phase, mirrors, commit]
   );
+
+  const undo = () => {
+    const prev = history[history.length - 1];
+    if (!prev) return;
+    setHistory((h) => h.slice(0, -1));
+    setMirrors(prev);
+    if (init?.username) void postProgress(prev).catch(() => {});
+  };
 
   const lockIn = async () => {
     if (!init || !puzzle) return;
@@ -166,7 +204,7 @@ export const App = () => {
     }
     setBusy('solve');
     try {
-      const timeMs = startRef.current ? Date.now() - startRef.current : 1000;
+      const timeMs = Math.max(1000, elapsedRef.current);
       const res = await postSolve(mirrors, timeMs);
       setSolved(res);
       setInit({
@@ -257,6 +295,17 @@ export const App = () => {
           <span className="chip">{diff.label}</span>
           <button
             className="icon-btn"
+            aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+            aria-pressed={muted}
+            onClick={() => {
+              setMuted(!muted);
+              setMutedState(!muted);
+            }}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+          <button
+            className="icon-btn"
             aria-label="How to play"
             onClick={() => setHelp(true)}
           >
@@ -298,6 +347,7 @@ export const App = () => {
             onTap={tap}
             interactive={phase === 'playing'}
             hintEnd={phase === 'playing' && !allLit && mirrors.length < 2}
+            celebrateKey={allLit ? celebrate : 0}
             className="max-h-full max-w-full aspect-square h-full"
           />
           {phase === 'result' && init.result && (
@@ -327,6 +377,20 @@ export const App = () => {
                   }).catch(() => {})
                 }
                 onViewBoard={() => setPhase('review')}
+                onComments={() => {
+                  if (init.subredditName)
+                    navigateTo(
+                      `https://www.reddit.com/r/${init.subredditName}/comments/${init.postId.replace(/^t3_/, '')}/`
+                    );
+                }}
+                {...(init.yesterdayPostId && init.subredditName
+                  ? {
+                      onYesterday: () =>
+                        navigateTo(
+                          `https://www.reddit.com/r/${init.subredditName}/comments/${init.yesterdayPostId!.replace(/^t3_/, '')}/`
+                        ),
+                    }
+                  : {})}
               />
             </div>
           )}
@@ -342,11 +406,13 @@ export const App = () => {
               >
                 {hint}
               </span>
+              {history.length > 0 && (
+                <button className="btn btn-ghost" onClick={undo}>
+                  Undo
+                </button>
+              )}
               {mirrors.length > 0 && (
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => setMirrors([])}
-                >
+                <button className="btn btn-ghost" onClick={() => commit([])}>
                   Clear
                 </button>
               )}
@@ -370,6 +436,11 @@ export const App = () => {
                       : 'Under par?! Lock it in!'}
                 </div>
               </div>
+              {history.length > 0 && (
+                <button className="btn btn-ghost" onClick={undo}>
+                  Undo
+                </button>
+              )}
               <button
                 className="btn btn-primary"
                 onClick={() => void lockIn()}

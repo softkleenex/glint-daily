@@ -20,6 +20,8 @@ export type TraceResult = {
   lit: boolean[];
   segments: Segment[];
   litCount: number;
+  /** crystal cell indices in the order the beam reaches them */
+  order: number[];
 };
 
 const DX = [1, 0, -1, 0];
@@ -51,6 +53,7 @@ export const trace = (p: Puzzle, mirrors: Mirror[]): TraceResult => {
   const lit = new Array<boolean>(n * n).fill(false);
   const seen = new Set<number>();
   const segments: Segment[] = [];
+  const order: number[] = [];
   let x = p.emitter.x;
   let y = p.emitter.y;
   let d: Dir = p.emitter.dir;
@@ -83,7 +86,10 @@ export const trace = (p: Puzzle, mirrors: Mirror[]): TraceResult => {
       });
       break;
     }
-    if (t === 'crystal') lit[i] = true;
+    if (t === 'crystal' && !lit[i]) {
+      lit[i] = true;
+      order.push(i);
+    }
     const k = mm[i];
     if (k) {
       segments.push({ x1: sx, y1: sy, x2: x, y2: y });
@@ -96,7 +102,7 @@ export const trace = (p: Puzzle, mirrors: Mirror[]): TraceResult => {
   }
   let litCount = 0;
   for (let i = 0; i < n * n; i++) if (lit[i]) litCount++;
-  return { lit, segments, litCount };
+  return { lit, segments, litCount, order };
 };
 
 export type Validation =
@@ -199,11 +205,11 @@ export const difficultyFor = (date: string): Difficulty => {
       walls: 10,
       label: 'Fiendish',
     }, // Sun
-    { size: 6, crystals: 3, minPar: 2, maxPar: 3, walls: 4, label: 'Gentle' }, // Mon
+    { size: 6, crystals: 3, minPar: 3, maxPar: 3, walls: 4, label: 'Gentle' }, // Mon
     { size: 6, crystals: 4, minPar: 3, maxPar: 3, walls: 5, label: 'Easy' },
     { size: 7, crystals: 4, minPar: 3, maxPar: 4, walls: 6, label: 'Medium' },
     { size: 7, crystals: 5, minPar: 4, maxPar: 5, walls: 7, label: 'Tricky' },
-    { size: 7, crystals: 5, minPar: 4, maxPar: 6, walls: 8, label: 'Hard' },
+    { size: 7, crystals: 5, minPar: 4, maxPar: 6, walls: 8, label: 'Tough' },
     { size: 8, crystals: 6, minPar: 5, maxPar: 6, walls: 9, label: 'Hard' }, // Sat
   ];
   return table[wd]!;
@@ -294,6 +300,80 @@ export const solve = (p: Puzzle): { par: number; mirrors: Mirror[] } | null => {
   return { par: mirrors.length, mirrors };
 };
 
+export type SolutionCounts = { byMirrors: number[]; capped: boolean };
+
+/**
+ * Counts distinct mirror placements (up to `maxMirrors`) that light every crystal.
+ * Walks the beam and branches only at empty tiles it actually crosses, so every leaf is a
+ * unique, physically consistent placement. Stops branching once everything is lit, so
+ * "par + a useless mirror" is not counted as a different route.
+ */
+export const countSolutions = (
+  p: Puzzle,
+  maxMirrors: number,
+  nodeCap = 400_000
+): SolutionCounts => {
+  const n = p.size;
+  const bit = new Int32Array(n * n).fill(-1);
+  let k = 0;
+  p.tiles.forEach((t, i) => {
+    if (t === 'crystal') bit[i] = k++;
+  });
+  const full = (1 << k) - 1;
+  const dec: (MirrorKind | '-' | undefined)[] = new Array(n * n);
+  const byMirrors = new Array<number>(maxMirrors + 1).fill(0);
+  let nodes = 0;
+  let capped = false;
+  const maxSteps = n * n * 4;
+
+  const walk = (
+    sx: number,
+    sy: number,
+    sd: Dir,
+    used: number,
+    litIn: number,
+    stepsIn: number
+  ) => {
+    if (capped) return;
+    if (++nodes > nodeCap) {
+      capped = true;
+      return;
+    }
+    let x = sx;
+    let y = sy;
+    let d = sd;
+    let lit = litIn;
+    let steps = stepsIn;
+    const marked: number[] = [];
+    for (;;) {
+      if (x < 0 || y < 0 || x >= n || y >= n || steps++ > maxSteps) break;
+      const i = y * n + x;
+      const t = p.tiles[i];
+      if (t === 'wall') break;
+      if (bit[i]! >= 0) lit |= 1 << bit[i]!;
+      if (lit === full) break;
+      const cur = dec[i];
+      if (cur === '/' || cur === '\\') {
+        d = reflect(d, cur);
+      } else if (cur === undefined && t === 'empty' && used < maxMirrors) {
+        for (const m of ['/', '\\'] as const) {
+          dec[i] = m;
+          const nd = reflect(d, m);
+          walk(x + DX[nd]!, y + DY[nd]!, nd, used + 1, lit, steps);
+        }
+        dec[i] = '-';
+        marked.push(i);
+      }
+      x += DX[d]!;
+      y += DY[d]!;
+    }
+    if (lit === full) byMirrors[used]!++;
+    for (const i of marked) dec[i] = undefined;
+  };
+  walk(p.emitter.x, p.emitter.y, p.emitter.dir, 0, 0, 0);
+  return { byMirrors, capped };
+};
+
 const buildCandidate = (
   date: string,
   attempt: number,
@@ -348,7 +428,10 @@ const buildCandidate = (
   if (mirrorAt.size < diff.minPar) return null;
   // crystals: one in the last segment, rest spread across other segments
   const tiles: Tile[] = new Array<Tile>(n * n).fill('empty');
-  const usable = segmentCells.filter((s) => s.some((c) => !mirrorAt.has(c)));
+  // never put a crystal on the lamp's opening line: the first move should be a real decision
+  const usable = segmentCells
+    .slice(1)
+    .filter((s) => s.some((c) => !mirrorAt.has(c)));
   if (usable.length < 2) return null;
   const chosen = new Set<number>();
   const pick = (cells: number[]) => {
@@ -356,10 +439,17 @@ const buildCandidate = (
     if (free.length) chosen.add(free[ri(free.length)]!);
   };
   pick(usable[usable.length - 1]!);
-  const order = usable.slice(0, -1).sort(() => r() - 0.5);
+  // Fisher-Yates with our seeded rng. Never sort() with a random comparator: the call
+  // order differs between JS engines, which would give server and browser different boards.
+  const order = usable.slice(0, -1);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = ri(i + 1);
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
   for (const seg of order) if (chosen.size < diff.crystals) pick(seg);
   let guard = 0;
-  while (chosen.size < diff.crystals && guard++ < 50) pick(straightCells);
+  const laterCells = straightCells.filter((c) => !segmentCells[0]!.includes(c));
+  while (chosen.size < diff.crystals && guard++ < 50) pick(laterCells);
   if (chosen.size < diff.crystals) return null;
   for (const c of chosen) tiles[c] = 'crystal';
   // walls off the path
@@ -379,12 +469,21 @@ const buildCandidate = (
     par: 0,
     crystals: chosen.size,
   };
-  if (trace(p, []).litCount === p.crystals) return null; // trivial
+  if (trace(p, []).litCount > 0) return null; // the bare beam must light nothing
   const sol = solve(p);
   if (!sol || sol.par < diff.minPar || sol.par > diff.maxPar) return null;
+  // Mirror golf needs room: several near-par routes so scores spread and players compare routes.
+  const counts = countSolutions(p, sol.par + 2);
+  const plus1 = counts.byMirrors[sol.par + 1]!;
+  const plus2 = counts.byMirrors[sol.par + 2]!;
+  if (counts.capped || plus1 < MIN_PAR_PLUS_1 || plus2 < MIN_PAR_PLUS_2)
+    return null;
   p.par = sol.par;
   return p;
 };
+
+const MIN_PAR_PLUS_1 = 3;
+const MIN_PAR_PLUS_2 = 8;
 
 const cache = new Map<string, Puzzle>();
 
@@ -413,3 +512,37 @@ export const generatePuzzle = (date: string): Puzzle => {
 
 export const stars = (mirrors: number, par: number): 1 | 2 | 3 =>
   mirrors <= par ? 3 : mirrors === par + 1 ? 2 : 1;
+
+/**
+ * Emoji picture of a board for Reddit comments. With `mirrors`, the route is drawn;
+ * callers wrap it in spoiler tags.
+ */
+export const emojiBoard = (p: Puzzle, mirrors: Mirror[]): string[] => {
+  const n = p.size;
+  const mm = mirrorMap(n, mirrors);
+  const t = trace(p, mirrors);
+  const onBeam = new Set<number>();
+  for (const s of t.segments) {
+    const x1 = Math.round(Math.max(0, Math.min(n - 1, s.x1)));
+    const y1 = Math.round(Math.max(0, Math.min(n - 1, s.y1)));
+    const x2 = Math.round(Math.max(0, Math.min(n - 1, s.x2)));
+    const y2 = Math.round(Math.max(0, Math.min(n - 1, s.y2)));
+    for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++)
+      for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++)
+        onBeam.add(y * n + x);
+  }
+  const rows: string[] = [];
+  for (let y = 0; y < n; y++) {
+    let row = '';
+    for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      const k = mm[i];
+      if (k) row += k === '/' ? '↗️' : '↘️';
+      else if (p.tiles[i] === 'wall') row += '⬛';
+      else if (p.tiles[i] === 'crystal') row += t.lit[i] ? '💎' : '🔹';
+      else row += onBeam.has(i) ? '🟨' : '⬜';
+    }
+    rows.push(row);
+  }
+  return rows;
+};

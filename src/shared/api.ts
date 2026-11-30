@@ -35,6 +35,8 @@ export type InitResponse = {
   streak: Streak;
   stats: DayStats;
   leaders: LeaderRow[];
+  yesterdayPostId: string | null;
+  subredditName: string | null;
 };
 
 export type SolveRequest = { mirrors: Mirror[]; timeMs: number };

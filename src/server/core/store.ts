@@ -11,6 +11,7 @@ const K = {
   dist: (date: string) => `dist:${date}`, // hash mirrors -> count
   atPar: (date: string) => `par:${date}`, // counter
   progress: (date: string, user: string) => `prog:${date}:${user}`,
+  started: (date: string, user: string) => `start:${date}:${user}`,
   streak: (user: string) => `streak:${user}`,
 };
 
@@ -168,4 +169,21 @@ export const bumpStreak = async (
     best: String(best),
   });
   return { current, best, last: date };
+};
+
+/** First time the server saw this player touch the board (for honest timing). */
+export const markStarted = async (date: string, user: string) => {
+  const key = K.started(date, user);
+  if (!(await redis.get(key))) {
+    await redis.set(key, String(Date.now()));
+    await redis.expire(key, 60 * 60 * 24 * 3);
+  }
+};
+
+export const getStarted = async (
+  date: string,
+  user: string
+): Promise<number | null> => {
+  const v = await redis.get(K.started(date, user));
+  return v ? Number(v) : null;
 };

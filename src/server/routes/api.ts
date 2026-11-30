@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { context, reddit } from '@devvit/web/server';
 import {
+  addDays,
+  emojiBoard,
   generatePuzzle,
   isDate,
   stars,
@@ -24,6 +26,9 @@ import {
   getResult,
   getStats,
   getStreak,
+  getDailyPost,
+  getStarted,
+  markStarted,
   recordResult,
   saveProgress,
 } from '../core/store';
@@ -56,15 +61,17 @@ api.get('/init', async (c) => {
       reddit.getCurrentUsername(),
     ]);
     const today = todayUTC();
-    const [result, progress, streak, stats, leaders] = await Promise.all([
-      username ? getResult(date, username) : Promise.resolve(null),
-      username ? getProgress(date, username) : Promise.resolve([]),
-      username
-        ? getStreak(username, today)
-        : Promise.resolve({ current: 0, best: 0, last: null }),
-      getStats(date),
-      getLeaders(date),
-    ]);
+    const [result, progress, streak, stats, leaders, yesterdayPostId] =
+      await Promise.all([
+        username ? getResult(date, username) : Promise.resolve(null),
+        username ? getProgress(date, username) : Promise.resolve([]),
+        username
+          ? getStreak(username, today)
+          : Promise.resolve({ current: 0, best: 0, last: null }),
+        getStats(date),
+        getLeaders(date),
+        getDailyPost(addDays(date, -1)),
+      ]);
     return c.json<InitResponse>({
       type: 'init',
       postId,
@@ -76,6 +83,8 @@ api.get('/init', async (c) => {
       streak,
       stats,
       leaders,
+      yesterdayPostId: yesterdayPostId ?? null,
+      subredditName: context.subredditName ?? null,
     });
   } catch (error) {
     console.error('init failed', error);
@@ -103,7 +112,10 @@ api.post('/progress', async (c) => {
       (m.k === '/' || m.k === '\\') &&
       p.tiles[m.y * p.size + m.x] === 'empty'
   );
-  await saveProgress(date, username, clean);
+  await Promise.all([
+    saveProgress(date, username, clean),
+    markStarted(date, username),
+  ]);
   return c.json({ ok: true });
 });
 
@@ -118,9 +130,18 @@ api.post('/solve', async (c) => {
   const p = generatePuzzle(date);
   const v = validate(p, body.mirrors);
   if (!v.ok) return c.json(fail(`Solution rejected: ${v.reason}`), 400);
-  const timeMs = Number.isFinite(body.timeMs)
-    ? Math.max(1000, Math.min(body.timeMs, 86_400_000))
-    : 86_400_000;
+  // Time comes from the server's first sighting of the player's board when we have it;
+  // the client value is only a fallback (e.g. a solve faster than the first progress save).
+  const started = await getStarted(date, username);
+  const clientMs = Number.isFinite(body.timeMs) ? body.timeMs : 86_400_000;
+  const serverMs = started ? Date.now() - started : null;
+  const timeMs = Math.max(
+    1000,
+    Math.min(
+      serverMs !== null ? Math.max(serverMs, clientMs) : clientMs,
+      86_400_000
+    )
+  );
   const today = todayUTC();
   const firstSolve = await recordResult(date, username, {
     mirrors: v.mirrors,
@@ -185,6 +206,15 @@ api.post('/share-comment', async (c) => {
     `${p.crystals}/${p.crystals} crystals lit with **${result.mirrors} mirrors** (${parText}) in ${formatTime(result.timeMs)}`,
   ];
   if (streak.current > 1) lines.push('', `Streak: ${streak.current} days`);
+  // the route, hidden behind spoilers row by row (Reddit spoilers don't span lines)
+  lines.push(
+    '',
+    'My route:',
+    '',
+    emojiBoard(p, result.solution)
+      .map((r) => `>!${r}!<`)
+      .join('  \n')
+  );
   try {
     await reddit.submitComment({
       id: postId,

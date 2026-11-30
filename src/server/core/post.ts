@@ -31,5 +31,31 @@ export const createDailyPost = async (
     },
   });
   await Promise.all([setPostDate(post.id, date), setDailyPost(date, post.id)]);
+  await pinRouteThread(post.id, p.number, p.par);
   return { id: post.id, created: true };
+};
+
+/** App-account sticky comment that turns the thread into the place to compare routes. */
+const pinRouteThread = async (
+  postId: Parameters<typeof reddit.submitComment>[0]['id'],
+  number: number,
+  par: number
+) => {
+  try {
+    const comment = await reddit.submitComment({
+      id: postId,
+      text: [
+        `**Glint #${number} route thread** · par ${par}`,
+        '',
+        'Solved it? Tap **Post my result** on the result card to drop your score here.',
+        'Your route is hidden behind a spoiler, so others can peek only when they want to.',
+        '',
+        'Stuck? Ask for a nudge, not the answer.',
+      ].join('\n'),
+      runAs: 'APP',
+    });
+    await comment.distinguish(true);
+  } catch (error) {
+    console.error('pin route thread failed', error);
+  }
 };

@@ -11,6 +11,10 @@ type Props = {
   interactive?: boolean;
   showBeam?: boolean;
   hintEnd?: boolean;
+  /** a bright pulse that keeps running along the beam (feed preview) */
+  shimmer?: boolean;
+  /** bump to replay the solve celebration (crystals burst in beam order); 0 = off */
+  celebrateKey?: number;
   className?: string;
 };
 
@@ -27,6 +31,8 @@ export const Board = ({
   interactive = true,
   showBeam = true,
   hintEnd,
+  shimmer,
+  celebrateKey = 0,
   className,
 }: Props) => {
   const n = puzzle.size;
@@ -176,6 +182,18 @@ export const Board = ({
             pathLength={1}
             className="beam-draw"
           />
+          {shimmer && (
+            <polyline
+              points={beamPoints}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={9}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              pathLength={1}
+              className="beam-flow"
+            />
+          )}
         </g>
       )}
       {showBeam && hintEnd && last && (
@@ -226,6 +244,52 @@ export const Board = ({
           </g>
         );
       })}
+
+      {/* solve celebration */}
+      {celebrateKey > 0 &&
+        result.order.map((i, j) => {
+          const cx = pt(i % n);
+          const cy = pt(Math.floor(i / n));
+          return (
+            <g
+              key={`b${i}-${celebrateKey}`}
+              pointerEvents="none"
+              style={{ animationDelay: `${j * 0.14}s` }}
+              className="burst"
+            >
+              <circle
+                cx={cx}
+                cy={cy}
+                r={30}
+                fill="none"
+                stroke="#e9fbff"
+                strokeWidth={5}
+                className="burst-ring"
+                style={{ animationDelay: `${j * 0.14}s` }}
+              />
+              {Array.from({ length: 8 }, (_, k) => {
+                const a = (Math.PI / 4) * k;
+                return (
+                  <line
+                    key={k}
+                    x1={cx + Math.cos(a) * 30}
+                    y1={cy + Math.sin(a) * 30}
+                    x2={cx + Math.cos(a) * 52}
+                    y2={cy + Math.sin(a) * 52}
+                    stroke={k % 2 ? 'var(--beam)' : '#b8f3ff'}
+                    strokeWidth={5}
+                    strokeLinecap="round"
+                    className="burst-ray"
+                    style={{
+                      animationDelay: `${j * 0.14}s`,
+                      transformOrigin: `${cx}px ${cy}px`,
+                    }}
+                  />
+                );
+              })}
+            </g>
+          );
+        })}
 
       {/* mirrors */}
       {mm.map((k, i) => {

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDays,
+  countSolutions,
   generatePuzzle,
   solve,
   trace,
@@ -27,9 +28,9 @@ void test('puzzle numbering starts at #1 on epoch', () => {
   assert.equal(puzzleNumber('2026-12-08'), 9);
 });
 
-void test('120 consecutive daily puzzles are deterministic, solvable at par, and non-trivial', () => {
+void test('366 consecutive daily puzzles are deterministic, solvable at par, and non-trivial', () => {
   const t0 = Date.now();
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 366; i++) {
     const date = addDays('2026-11-25', i);
     const p = generatePuzzle(date);
     const diff = difficultyFor(date);
@@ -41,7 +42,21 @@ void test('120 consecutive daily puzzles are deterministic, solvable at par, and
     const v = validate(p, sol.mirrors);
     assert.equal(v.ok, true);
     assert.equal(v.ok && v.mirrors, p.par);
-    assert.notEqual(trace(p, []).litCount, p.crystals, `trivial ${date}`);
+    assert.equal(
+      trace(p, []).litCount,
+      0,
+      `bare beam lights a crystal on ${date}`
+    );
+    const counts = countSolutions(p, p.par + 2);
+    assert.ok(counts.byMirrors[p.par]! >= 1, `par route exists ${date}`);
+    assert.equal(
+      counts.byMirrors.slice(0, p.par).every((v) => v === 0),
+      true,
+      `nothing below par ${date}`
+    );
+    assert.equal(counts.capped, false);
+    assert.ok(counts.byMirrors[p.par + 1]! >= 3, `room at par+1 on ${date}`);
+    assert.ok(counts.byMirrors[p.par + 2]! >= 8, `room at par+2 on ${date}`);
     // determinism (fresh object comparison via JSON)
     assert.equal(JSON.stringify(generatePuzzle(date)), JSON.stringify(p));
   }
@@ -71,4 +86,25 @@ void test('stars', () => {
   assert.equal(stars(2, 3), 3);
   assert.equal(stars(4, 3), 2);
   assert.equal(stars(6, 3), 1);
+});
+
+// Pinned boards: generation must be identical on every engine (server and every browser).
+// If the generator changes on purpose, update these and note that past boards change.
+void test('golden boards', () => {
+  const golden: Record<string, string> = {
+    '2026-11-30': 'eeeeeweeweeeeeeceeewweceeeeeeceeeeee',
+    '2026-12-03': 'eceeweeeeceewweeeceweeweecceweeeeeeeeeeeeeeeeeewe',
+    '2026-12-06':
+      'weeeeewweeeeeweweeeeeeweeewweweeceecceeeeeeeeeweeceeeceeeeeeceee',
+    '2026-12-09': 'eeeeeeeeeeewweeeceeeeececeewweeeeceweeweeeeeeeeee',
+  };
+  for (const [date, tiles] of Object.entries(golden)) {
+    assert.equal(
+      generatePuzzle(date)
+        .tiles.map((t) => t[0])
+        .join(''),
+      tiles,
+      date
+    );
+  }
 });

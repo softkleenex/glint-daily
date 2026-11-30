@@ -16,6 +16,8 @@ type Props = {
   onFlair: () => void;
   onShare: () => void;
   onViewBoard: () => void;
+  onComments: () => void;
+  onYesterday?: () => void;
 };
 
 const untilNextUTC = () => {
@@ -189,7 +191,7 @@ export const ResultCard = (p: Props) => {
           onClick={p.onComment}
           disabled={p.busy !== null}
         >
-          {p.busy === 'comment' ? 'Posting…' : 'Post my result in comments'}
+          {p.busy === 'comment' ? 'Posting…' : 'Post my result + hidden route'}
         </button>
         <button className="btn btn-ghost" onClick={p.onShare}>
           Share
@@ -206,6 +208,14 @@ export const ResultCard = (p: Props) => {
         <button className="btn btn-ghost" onClick={p.onViewBoard}>
           View my board
         </button>
+        <button className="btn btn-ghost" onClick={p.onComments}>
+          See everyone's routes
+        </button>
+        {p.onYesterday && (
+          <button className="btn btn-ghost" onClick={p.onYesterday}>
+            Play yesterday's Glint
+          </button>
+        )}
       </div>
 
       <div className="text-center text-xs" style={{ color: 'var(--faint)' }}>

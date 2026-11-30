@@ -19,8 +19,8 @@ achievable). Stars: on or under par = 3, one over = 2, more = 1.
 
 ## Daily loop
 
-- A new puzzle post appears every day at 00:05 UTC (scheduler). Puzzle numbers start at #1 on 2026-11-30.
-- Difficulty follows the week: **Monday gentle (6×6, par 2–3) → Sunday fiendish (8×8, par 5–7)**.
+- A new puzzle post appears every day at 00:00 UTC (scheduler). Puzzle numbers start at #1 on 2026-11-30.
+- Difficulty follows the week: **Monday gentle (6×6, 3 crystals, par 3) → Sunday fiendish (8×8, 6 crystals, par 5–6)**.
 - Boards are generated deterministically from the date, so every player gets the same puzzle and the
   server can re-check every submitted solution.
 - Older posts stay playable as an archive. Archive solves go on that day's leaderboard but don't extend streaks.
@@ -29,15 +29,29 @@ achievable). Stars: on or under par = 3, one over = 2, more = 1.
 
 - **Result card**: stars, mirrors vs. par, time, your rank, streak, and a live histogram of how everyone did.
 - **Daily leaderboard**: fewest mirrors first, then fastest time.
-- **Post my result in comments**: one tap posts a spoiler-free result line as a comment (only when you tap it).
+- **Route thread**: every daily post gets a pinned app comment where players compare routes.
+- **Post my result + hidden route**: one tap posts your score plus an emoji picture of your route,
+  hidden behind spoiler tags so nobody gets spoiled by accident (only when you tap it).
 - **Wear streak as flair**: opt-in user flair showing your current and best streak in the community.
 - **Share**: native share sheet with a compact result line.
 - Your in-progress board is saved, so you can leave and come back.
 
+## Every board is a real mirror-golf hole
+
+The generator only accepts a board when:
+
+- the solver proves the minimum (par) and nothing below it exists,
+- there are at least 3 different routes at par+1 and 8 at par+2 (counted exhaustively by walking the
+  beam and branching only on tiles it crosses), so scores spread out and routes are worth comparing,
+- the lamp's bare beam lights no crystal: the very first move is already a decision.
+
+Generation uses only integer math and a seeded Fisher–Yates shuffle, and boards are pinned in tests,
+so the server and every browser build the identical board.
+
 ## Fairness
 
 The client never decides the score. `/api/solve` rebuilds the day's puzzle from the date, re-traces the
-beam with the submitted mirrors, rejects anything that is not a full solve or that places mirrors on walls
+beam with the submitted mirrors, times the solve from the server's first sighting of your board, rejects anything that is not a full solve or that places mirrors on walls
 or crystals, and records only the first solve per user per day.
 
 ## Project layout

@@ -4,7 +4,7 @@ import { createDailyPost } from '../core/post';
 
 export const scheduler = new Hono();
 
-/** Runs every day at 00:05 UTC: one fresh puzzle post per day. */
+/** Runs every day at 00:00 UTC: one fresh puzzle post per day. */
 scheduler.post('/daily-post', async (c) => {
   try {
     const post = await createDailyPost();
