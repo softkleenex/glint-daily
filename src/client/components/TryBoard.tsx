@@ -43,7 +43,7 @@ export const TryBoard = ({
   return (
     <div
       className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-3 p-3 fade"
-      style={{ background: 'rgba(5,7,20,0.92)' }}
+      style={{ background: 'rgba(244,238,225,0.97)' }}
       role="dialog"
       aria-label={title}
     >

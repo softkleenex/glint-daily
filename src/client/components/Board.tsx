@@ -82,17 +82,6 @@ export const Board = ({
       }}
     >
       <defs>
-        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="9" />
-        </filter>
-        <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="4" />
-        </filter>
-        <linearGradient id="crystalFill" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#e9fbff" />
-          <stop offset="0.5" stopColor="#7be3ff" />
-          <stop offset="1" stopColor="#3a7bd5" />
-        </linearGradient>
         <pattern
           id="hatch"
           width="14"
@@ -100,8 +89,8 @@ export const Board = ({
           patternUnits="userSpaceOnUse"
           patternTransform="rotate(45)"
         >
-          <rect width="14" height="14" fill="#0a0c1c" />
-          <line x1="0" y1="0" x2="0" y2="14" stroke="#1a1e3d" strokeWidth="5" />
+          <rect width="14" height="14" fill="var(--wall)" />
+          <line x1="0" y1="0" x2="0" y2="14" stroke="#4a443b" strokeWidth="3" />
         </pattern>
       </defs>
 
@@ -111,8 +100,8 @@ export const Board = ({
         width={n * C + 20}
         height={n * C + 20}
         rx={26}
-        fill="#0e1230"
-        stroke="#262c63"
+        fill="var(--panel)"
+        stroke="var(--line)"
         strokeWidth={2}
       />
 
@@ -141,7 +130,7 @@ export const Board = ({
                 height={C - 10}
                 rx={14}
                 fill="url(#hatch)"
-                stroke="#2c3268"
+                stroke="var(--wall-edge)"
                 strokeWidth={2}
               />
             </g>
@@ -178,11 +167,10 @@ export const Board = ({
             points={beamPoints}
             fill="none"
             stroke="var(--beam)"
-            strokeWidth={26}
-            strokeOpacity={0.45}
+            strokeWidth={24}
+            strokeOpacity={0.16}
             strokeLinejoin="round"
             strokeLinecap="round"
-            filter="url(#glow)"
             pathLength={1}
             className="beam-draw"
           />
@@ -190,7 +178,7 @@ export const Board = ({
             points={beamPoints}
             fill="none"
             stroke="var(--beam)"
-            strokeWidth={11}
+            strokeWidth={10}
             strokeLinejoin="round"
             strokeLinecap="round"
             pathLength={1}
@@ -200,7 +188,7 @@ export const Board = ({
             points={beamPoints}
             fill="none"
             stroke="var(--beam-core)"
-            strokeWidth={4}
+            strokeWidth={3}
             strokeLinejoin="round"
             strokeLinecap="round"
             pathLength={1}
@@ -210,8 +198,8 @@ export const Board = ({
             <polyline
               points={beamPoints}
               fill="none"
-              stroke="#ffffff"
-              strokeWidth={9}
+              stroke="var(--beam-core)"
+              strokeWidth={8}
               strokeLinejoin="round"
               strokeLinecap="round"
               pathLength={1}
@@ -241,28 +229,28 @@ export const Board = ({
           <g key={`c${i}`} pointerEvents="none">
             {lit && (
               <polygon
-                points={hexPoints(cx, cy, 34)}
-                fill="#7be3ff"
-                opacity={0.55}
-                filter="url(#glow)"
+                points={hexPoints(cx, cy, 35)}
+                fill="none"
+                stroke="var(--crystal-lit)"
+                strokeWidth={2}
+                opacity={0.5}
               />
             )}
             <polygon
               points={hexPoints(cx, cy, 27)}
-              fill={lit ? 'url(#crystalFill)' : 'rgba(123,227,255,0.06)'}
-              stroke={lit ? '#e9fbff' : 'var(--crystal)'}
-              strokeWidth={lit ? 4 : 4}
+              fill={lit ? 'var(--crystal-lit)' : 'var(--panel)'}
+              stroke={lit ? 'var(--crystal-lit)' : 'var(--crystal)'}
+              strokeWidth={4}
               strokeDasharray={lit ? undefined : '7 6'}
               className={lit ? 'crystal-lit' : undefined}
             />
             {lit && (
               <path
                 d={`M${cx - 8} ${cy - 10} L${cx} ${cy - 20} L${cx + 8} ${cy - 10}`}
-                stroke="#fff"
-                strokeWidth={3}
+                stroke="var(--panel)"
+                strokeWidth={3.5}
                 fill="none"
                 strokeLinecap="round"
-                opacity={0.85}
               />
             )}
           </g>
@@ -286,8 +274,8 @@ export const Board = ({
                 cy={cy}
                 r={30}
                 fill="none"
-                stroke="#e9fbff"
-                strokeWidth={5}
+                stroke="var(--crystal-lit)"
+                strokeWidth={4}
                 className="burst-ring"
                 style={{ animationDelay: `${j * 0.14}s` }}
               />
@@ -300,7 +288,7 @@ export const Board = ({
                     y1={cy + Math.sin(a) * 30}
                     x2={cx + Math.cos(a) * 52}
                     y2={cy + Math.sin(a) * 52}
-                    stroke={k % 2 ? 'var(--beam)' : '#b8f3ff'}
+                    stroke={k % 2 ? 'var(--beam)' : 'var(--crystal)'}
                     strokeWidth={5}
                     strokeLinecap="round"
                     className="burst-ray"
@@ -332,11 +320,11 @@ export const Board = ({
               y1={y1}
               x2={x2}
               y2={y2}
-              stroke="#000"
-              strokeOpacity={0.35}
-              strokeWidth={16}
+              stroke="#1f1b16"
+              strokeOpacity={0.18}
+              strokeWidth={14}
               strokeLinecap="round"
-              transform="translate(0 4)"
+              transform="translate(0 3)"
             />
             <line
               x1={x1}
@@ -352,10 +340,10 @@ export const Board = ({
               y1={y1}
               x2={x2}
               y2={y2}
-              stroke="#ffffff"
+              stroke="#b9c2c9"
               strokeWidth={3}
               strokeLinecap="round"
-              transform="translate(-3 -3)"
+              transform="translate(-2 -2)"
               opacity={0.9}
             />
           </g>
@@ -367,14 +355,14 @@ export const Board = ({
         transform={`translate(${ex} ${ey}) rotate(${angle})`}
         pointerEvents="none"
       >
-        <circle r={26} fill="var(--beam)" opacity={0.35} filter="url(#soft)" />
+        <circle r={24} fill="var(--beam)" opacity={0.15} />
         <rect
           x={-20}
           y={-17}
           width={30}
           height={34}
           rx={9}
-          fill="#2a2f66"
+          fill="var(--text)"
           stroke="var(--beam)"
           strokeWidth={3}
         />
@@ -393,7 +381,7 @@ export const Board = ({
               cx={sx}
               cy={sy}
               r={15}
-              fill="rgba(255,199,90,0.18)"
+              fill="rgba(179,55,15,0.12)"
               stroke="var(--beam)"
               strokeOpacity={0.6}
               strokeWidth={2}

@@ -162,7 +162,7 @@ export const ResultCard = (p: Props) => {
                 style={{
                   background:
                     r.username === p.username
-                      ? 'rgba(255,181,71,0.15)'
+                      ? 'rgba(179,55,15,0.1)'
                       : 'transparent',
                 }}
               >

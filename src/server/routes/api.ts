@@ -326,7 +326,7 @@ api.post('/flair', async (c) => {
       subredditName,
       username,
       text: `✦ Mirrorsmith streak ${streak.current} (best ${streak.best})`,
-      backgroundColor: '#1b1f3b',
+      backgroundColor: '#2a2621',
       textColor: 'light',
     });
     return c.json<ShareResponse>({

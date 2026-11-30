@@ -1,27 +1,28 @@
 @import 'tailwindcss';
 
 :root {
-  --ink: #0b0e21;
-  --ink-2: #12163a;
-  --panel: #171c45;
-  --panel-2: #1f2556;
-  --line: #2b3270;
-  --tile: #1a1f4a;
-  --tile-hover: #242b62;
-  --wall: #0a0c1c;
-  --wall-edge: #31376e;
-  --text: #eef0ff;
-  --muted: #a3a9d6;
-  --faint: #6d74a8;
-  --beam: #ffc75a;
-  --beam-core: #fff4d6;
-  --crystal: #7be3ff;
-  --crystal-lit: #b8f3ff;
-  --mirror: #dfe5ff;
-  --good: #8ef0b0;
-  --accent: #ffb547;
-  --accent-ink: #2a1800;
-  color-scheme: dark;
+  /* "puzzle book" palette: paper, black ink, vermilion beam, Prussian-blue crystals */
+  --ink: #f4eee1; /* page */
+  --ink-2: #ebe3d2;
+  --panel: #fbf8f1;
+  --panel-2: #efe7d6;
+  --line: #c9bc9f;
+  --tile: #e8dfcb;
+  --tile-hover: #ddd1b8;
+  --wall: #2a2621;
+  --wall-edge: #2a2621;
+  --text: #1f1b16;
+  --muted: #574e42;
+  --faint: #6b6152;
+  --beam: #b3370f;
+  --beam-core: #e2643a;
+  --crystal: #27508f;
+  --crystal-lit: #1d3f75;
+  --mirror: #1f1b16;
+  --good: #2a6a40;
+  --accent: #b3370f;
+  --accent-ink: #fffaf2;
+  color-scheme: light;
 }
 
 html,
@@ -32,9 +33,7 @@ body,
 }
 
 body {
-  background:
-    radial-gradient(120% 90% at 50% 0%, #1a1f52 0%, var(--ink) 60%) fixed,
-    var(--ink);
+  background: var(--ink);
   color: var(--text);
   font-family:
     ui-rounded,
@@ -57,11 +56,9 @@ button {
 
 .wordmark {
   font-weight: 800;
-  letter-spacing: 0.02em;
-  background: linear-gradient(180deg, #fff6dd 0%, var(--beam) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  letter-spacing: 0.01em;
+  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  color: var(--text);
 }
 
 .chip {
@@ -101,11 +98,9 @@ button {
   cursor: default;
 }
 .btn-primary {
-  background: linear-gradient(180deg, #ffd27a, var(--accent));
+  background: var(--accent);
   color: var(--accent-ink);
-  box-shadow:
-    0 0 0 1px #ffda8f inset,
-    0 6px 24px -6px rgba(255, 181, 71, 0.7);
+  box-shadow: 0 3px 0 #7a250a;
 }
 .btn-primary:hover {
   filter: brightness(1.06);
@@ -212,10 +207,10 @@ button {
 
 /* sheets */
 .sheet {
-  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 1.25rem;
-  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 12px 32px -16px rgba(31, 27, 22, 0.45);
 }
 .rise {
   animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
@@ -253,7 +248,7 @@ button {
   color: var(--text);
 }
 .bar-me {
-  background: linear-gradient(90deg, #c98a2b, var(--accent));
+  background: var(--accent);
   color: var(--accent-ink);
 }
 
@@ -321,7 +316,7 @@ button {
 }
 @keyframes flash {
   0% {
-    filter: brightness(2.2);
+    filter: brightness(1.35);
   }
   100% {
     filter: none;

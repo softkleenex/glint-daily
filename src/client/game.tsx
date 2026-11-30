@@ -48,7 +48,7 @@ const nextKind = (k: MirrorKind | undefined): MirrorKind | null =>
 const Help = ({ onClose }: { onClose: () => void }) => (
   <div
     className="fixed inset-0 z-20 grid place-items-center p-4 fade"
-    style={{ background: 'rgba(5,7,20,0.72)' }}
+    style={{ background: 'rgba(31,27,22,0.45)' }}
     onClick={onClose}
   >
     <div
@@ -375,7 +375,7 @@ export const App = () => {
             <div
               className="fixed inset-0 z-10 flex flex-col overflow-y-auto p-3 fade"
               style={{
-                background: 'rgba(8,10,28,0.72)',
+                background: 'rgba(251,248,241,0.9)',
                 alignItems: 'center',
                 justifyContent: 'safe center',
               }}
