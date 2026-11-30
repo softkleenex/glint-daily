@@ -27,7 +27,8 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
   return data as T;
 };
 
-export const fetchInit = () => call<InitResponse>('/api/init');
+export const fetchInit = (start = false) =>
+  call<InitResponse>(start ? '/api/init?start=1' : '/api/init');
 export const postSolve = (mirrors: Mirror[], timeMs: number) =>
   call<SolveResponse>('/api/solve', { mirrors, timeMs });
 export const postProgress = (mirrors: Mirror[]) =>

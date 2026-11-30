@@ -40,6 +40,8 @@ export type InitResponse = {
   leaders: LeaderRow[];
   yesterdayPostId: string | null;
   subredditName: string | null;
+  /** the player already posted their result comment */
+  commented: boolean;
 };
 
 export type SolveRequest = { mirrors: Mirror[]; timeMs: number };

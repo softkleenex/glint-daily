@@ -121,6 +121,19 @@ button {
 .btn-ghost:hover {
   background: var(--panel-2);
 }
+.link {
+  background: none;
+  border: 0;
+  padding: 0.25rem 0;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+.link:hover {
+  color: var(--text);
+}
+
 .icon-btn {
   width: 2.25rem;
   height: 2.25rem;
@@ -242,6 +255,19 @@ button {
 .bar-me {
   background: linear-gradient(90deg, #c98a2b, var(--accent));
   color: var(--accent-ink);
+}
+
+/* feed card: on narrow but tall cards, stack the board above the text so it stays legible */
+@media (max-width: 440px) and (min-height: 380px) {
+  .splash {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .splash-board {
+    width: auto;
+    height: min(58vh, 92vw);
+    max-width: none;
+  }
 }
 
 /* a pulse travelling along the beam */

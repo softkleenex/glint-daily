@@ -27,6 +27,10 @@ import {
   getStats,
   getStreak,
   getDailyPost,
+  claimComment,
+  getThread,
+  hasCommented,
+  releaseComment,
   getStarted,
   markStarted,
   recordResult,
@@ -91,17 +95,28 @@ api.get('/init', async (c) => {
     ]);
     const { date, key } = r;
     const today = todayUTC();
-    const [result, progress, streak, stats, leaders, yesterdayPostId] =
-      await Promise.all([
-        username ? getResult(key, username) : Promise.resolve(null),
-        username ? getProgress(key, username) : Promise.resolve([]),
-        username
-          ? getStreak(username, today)
-          : Promise.resolve({ current: 0, best: 0, last: null }),
-        getStats(key),
-        getLeaders(key),
-        getDailyPost(addDays(date, -1)),
-      ]);
+    // the expanded game view asks to start the clock (not the feed preview)
+    if (username && c.req.query('start') === '1')
+      await markStarted(key, username);
+    const [
+      result,
+      progress,
+      streak,
+      stats,
+      leaders,
+      yesterdayPostId,
+      commented,
+    ] = await Promise.all([
+      username ? getResult(key, username) : Promise.resolve(null),
+      username ? getProgress(key, username) : Promise.resolve([]),
+      username
+        ? getStreak(username, today)
+        : Promise.resolve({ current: 0, best: 0, last: null }),
+      getStats(key),
+      getLeaders(key),
+      getDailyPost(addDays(date, -1)),
+      username ? hasCommented(key, username) : Promise.resolve(false),
+    ]);
     return c.json<InitResponse>({
       type: 'init',
       postId,
@@ -117,6 +132,7 @@ api.get('/init', async (c) => {
       leaders,
       yesterdayPostId: yesterdayPostId ?? null,
       subredditName: context.subredditName ?? null,
+      commented,
     });
   } catch (error) {
     console.error('init failed', error);
@@ -168,7 +184,10 @@ api.post('/solve', async (c) => {
   const timeMs = Math.max(
     1000,
     Math.min(
-      serverMs !== null ? Math.max(serverMs, clientMs) : clientMs,
+      // no server start at all is unexpected; don't trust the client blindly
+      serverMs !== null
+        ? Math.max(serverMs, clientMs)
+        : Math.max(clientMs, 600_000),
       86_400_000
     )
   );
@@ -246,9 +265,17 @@ api.post('/share-comment', async (c) => {
       .map((r) => `>!${r}!<`)
       .join('  \n')
   );
+  if (!(await claimComment(key, username)))
+    return c.json<ShareResponse>({
+      type: 'share',
+      ok: false,
+      message: 'You already posted your result here',
+    });
   try {
+    // reply under the pinned route thread when there is one, so routes collect in one place
+    const thread = await getThread(postId);
     await reddit.submitComment({
-      id: postId,
+      id: (thread ?? postId) as typeof postId,
       text: lines.join('\n'),
       runAs: 'USER',
     });
@@ -259,6 +286,7 @@ api.post('/share-comment', async (c) => {
     });
   } catch (error) {
     console.error('comment failed', error);
+    await releaseComment(key, username);
     return c.json<ShareResponse>({
       type: 'share',
       ok: false,

@@ -13,6 +13,8 @@ const K = {
   progress: (date: string, user: string) => `prog:${date}:${user}`,
   started: (date: string, user: string) => `start:${date}:${user}`,
   streak: (user: string) => `streak:${user}`,
+  commented: (key: string, user: string) => `commented:${key}:${user}`,
+  thread: (postId: string) => `post:${postId}:thread`,
 };
 
 const TIME_CAP_S = 999_999;
@@ -187,3 +189,23 @@ export const getStarted = async (
   const v = await redis.get(K.started(date, user));
   return v ? Number(v) : null;
 };
+
+/** Result comments: at most one per player per board. Returns false if already claimed. */
+export const claimComment = async (
+  key: string,
+  user: string
+): Promise<boolean> => {
+  const k = K.commented(key, user);
+  if (await redis.get(k)) return false;
+  await redis.set(k, '1');
+  return true;
+};
+export const releaseComment = (key: string, user: string) =>
+  redis.del(K.commented(key, user));
+export const hasCommented = async (key: string, user: string) =>
+  !!(await redis.get(K.commented(key, user)));
+
+/** The pinned route-thread comment of a post, so results can be posted as replies to it. */
+export const setThread = (postId: string, commentId: string) =>
+  redis.set(K.thread(postId), commentId);
+export const getThread = (postId: string) => redis.get(K.thread(postId));

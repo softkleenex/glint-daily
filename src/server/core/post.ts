@@ -1,6 +1,6 @@
 import { context, reddit } from '@devvit/web/server';
 import { difficultyFor, generatePuzzle, todayUTC } from '../../shared/glint';
-import { getDailyPost, setDailyPost, setPostDate } from './store';
+import { getDailyPost, setDailyPost, setPostDate, setThread } from './store';
 import {
   getCommunityPost,
   setCommunityPost,
@@ -66,6 +66,7 @@ const pinRouteThread = async (
       runAs: 'APP',
     });
     await comment.distinguish(true);
+    await setThread(postId, comment.id);
   } catch (error) {
     console.error('pin route thread failed', error);
   }

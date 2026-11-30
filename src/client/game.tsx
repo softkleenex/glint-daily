@@ -107,7 +107,7 @@ export const App = () => {
   const saveTimer = useRef<number | null>(null);
 
   const load = useCallback(() => {
-    fetchInit()
+    fetchInit(true)
       .then((data) => {
         setInit(data);
         if (data.result) {
@@ -231,13 +231,15 @@ export const App = () => {
   const runAction = async (
     name: string,
     fn: () => Promise<{ ok: boolean; message: string }>
-  ) => {
+  ): Promise<boolean> => {
     setBusy(name);
     try {
       const r = await fn();
       showToast(r.message);
+      return r.ok;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Something went wrong');
+      return false;
     } finally {
       setBusy(null);
     }
@@ -383,7 +385,15 @@ export const App = () => {
                 username={init.username}
                 isToday={init.isToday}
                 busy={busy}
-                onComment={() => void runAction('comment', postShareComment)}
+                commented={init.commented}
+                onComment={() =>
+                  void runAction('comment', postShareComment).then((ok) => {
+                    if (ok)
+                      setInit((cur) =>
+                        cur ? { ...cur, commented: true } : cur
+                      );
+                  })
+                }
                 onFlair={() => void runAction('flair', postFlair)}
                 onShare={() =>
                   void showShareSheet({

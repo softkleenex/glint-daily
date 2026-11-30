@@ -53,8 +53,8 @@ export const Splash = () => {
         : `${solvers} solved · only ${parPct}% hit par`;
 
   return (
-    <div className="h-full flex items-center justify-center gap-3 px-3 py-3">
-      <div className="w-[42%] max-w-[260px] max-h-full aspect-square shrink-0">
+    <div className="splash h-full flex items-center justify-center gap-3 px-3 py-3">
+      <div className="splash-board w-[42%] max-w-[260px] max-h-full aspect-square shrink-0">
         {puzzle ? (
           <Board
             puzzle={puzzle}

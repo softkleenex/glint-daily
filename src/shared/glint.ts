@@ -203,12 +203,12 @@ export const difficultyFor = (date: string): Difficulty => {
     {
       size: 8,
       crystals: 6,
-      minPar: 5,
+      minPar: 6,
       maxPar: 7,
       walls: 10,
       label: 'Fiendish',
     }, // Sun
-    { size: 6, crystals: 3, minPar: 3, maxPar: 3, walls: 4, label: 'Gentle' }, // Mon
+    { size: 6, crystals: 3, minPar: 2, maxPar: 2, walls: 4, label: 'Gentle' }, // Mon
     { size: 6, crystals: 4, minPar: 3, maxPar: 3, walls: 5, label: 'Easy' },
     { size: 7, crystals: 4, minPar: 3, maxPar: 4, walls: 6, label: 'Medium' },
     { size: 7, crystals: 5, minPar: 4, maxPar: 5, walls: 7, label: 'Tricky' },
@@ -479,14 +479,19 @@ const buildCandidate = (
   const counts = countSolutions(p, sol.par + 2);
   const plus1 = counts.byMirrors[sol.par + 1]!;
   const plus2 = counts.byMirrors[sol.par + 2]!;
-  if (counts.capped || plus1 < MIN_PAR_PLUS_1 || plus2 < MIN_PAR_PLUS_2)
+  if (
+    counts.capped ||
+    plus1 < minNearPar(sol.par)[0] ||
+    plus2 < minNearPar(sol.par)[1]
+  )
     return null;
   p.par = sol.par;
   return p;
 };
 
-const MIN_PAR_PLUS_1 = 3;
-const MIN_PAR_PLUS_2 = 8;
+/** Required number of distinct routes at par+1 and par+2 (small boards have fewer). */
+export const minNearPar = (par: number): [number, number] =>
+  par <= 2 ? [2, 4] : [3, 8];
 
 const cache = new Map<string, Puzzle>();
 

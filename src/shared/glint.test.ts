@@ -4,6 +4,7 @@ import {
   addDays,
   countSolutions,
   checkForge,
+  minNearPar,
   generatePuzzle,
   solve,
   trace,
@@ -56,8 +57,19 @@ void test('366 consecutive daily puzzles are deterministic, solvable at par, and
       `nothing below par ${date}`
     );
     assert.equal(counts.capped, false);
-    assert.ok(counts.byMirrors[p.par + 1]! >= 3, `room at par+1 on ${date}`);
-    assert.ok(counts.byMirrors[p.par + 2]! >= 8, `room at par+2 on ${date}`);
+    const [need1, need2] = minNearPar(p.par);
+    assert.ok(
+      counts.byMirrors[p.par + 1]! >= need1,
+      `room at par+1 on ${date}`
+    );
+    assert.ok(
+      counts.byMirrors[p.par + 2]! >= need2,
+      `room at par+2 on ${date}`
+    );
+    assert.ok(
+      p.par >= diff.minPar && p.par <= diff.maxPar,
+      `par ${p.par} outside ${diff.label} band on ${date}`
+    );
     // determinism (fresh object comparison via JSON)
     assert.equal(JSON.stringify(generatePuzzle(date)), JSON.stringify(p));
   }
@@ -93,10 +105,10 @@ void test('stars', () => {
 // If the generator changes on purpose, update these and note that past boards change.
 void test('golden boards', () => {
   const golden: Record<string, string> = {
-    '2026-11-30': 'eeeeeweeweeeeeeceeewweceeeeeeceeeeee',
+    '2026-11-30': 'eceeeeeecceweeeeeeeeeweeeeeweeeeweee',
     '2026-12-03': 'eceeweeeeceewweeeceweeweecceweeeeeeeeeeeeeeeeeewe',
     '2026-12-06':
-      'weeeeewweeeeeweweeeeeeweeewweweeceecceeeeeeeeeweeceeeceeeeeeceee',
+      'eeweweeweeeeceweweeceeeeeeeeeeeewweeceeeeeeceweeeeweceeeeeeeewec',
     '2026-12-09': 'eeeeeeeeeeewweeeceeeeececeewweeeeceweeweeeeeeeeee',
   };
   for (const [date, tiles] of Object.entries(golden)) {

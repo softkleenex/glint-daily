@@ -12,6 +12,7 @@ type Props = {
   username: string | null;
   isToday: boolean;
   busy: string | null;
+  commented: boolean;
   onComment: () => void;
   onFlair: () => void;
   onShare: () => void;
@@ -186,42 +187,57 @@ export const ResultCard = (p: Props) => {
         )}
       </div>
 
-      <div className="flex flex-wrap justify-center gap-2">
-        <button
-          className="btn btn-primary"
-          onClick={p.onComment}
-          disabled={p.busy !== null}
-        >
-          {p.busy === 'comment' ? 'Posting…' : 'Post my result + hidden route'}
-        </button>
-        <button className="btn btn-ghost" onClick={p.onShare}>
-          Share
-        </button>
-        {p.isToday && p.streak.current > 0 && (
+      {/* one primary action, one secondary row, the rest as quiet links */}
+      <div className="flex flex-col items-center gap-2">
+        {p.commented ? (
+          <button className="btn btn-primary" onClick={p.onComments}>
+            Posted ✓ · See everyone&apos;s routes
+          </button>
+        ) : (
           <button
-            className="btn btn-ghost"
-            onClick={p.onFlair}
+            className="btn btn-primary"
+            onClick={p.onComment}
             disabled={p.busy !== null}
           >
-            {p.busy === 'flair' ? 'Saving…' : 'Wear streak as flair'}
+            {p.busy === 'comment'
+              ? 'Posting…'
+              : 'Post my result + hidden route'}
           </button>
         )}
-        <button className="btn btn-ghost" onClick={p.onViewBoard}>
-          View my board
-        </button>
-        <button className="btn btn-ghost" onClick={p.onComments}>
-          See everyone's routes
-        </button>
-        {p.onForge && (
-          <button className="btn btn-ghost" onClick={p.onForge}>
-            ⚒ Forge tomorrow&apos;s board
+        <div className="flex gap-2">
+          <button className="btn btn-ghost" onClick={p.onShare}>
+            Share
           </button>
-        )}
-        {p.onYesterday && (
-          <button className="btn btn-ghost" onClick={p.onYesterday}>
-            Play yesterday's Mirrorsmith
+          {!p.commented && (
+            <button className="btn btn-ghost" onClick={p.onComments}>
+              See routes
+            </button>
+          )}
+          {p.onForge && (
+            <button className="btn btn-ghost" onClick={p.onForge}>
+              ⚒ Forge
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
+          <button className="link" onClick={p.onViewBoard}>
+            View my board
           </button>
-        )}
+          {p.onYesterday && (
+            <button className="link" onClick={p.onYesterday}>
+              Yesterday&apos;s puzzle
+            </button>
+          )}
+          {p.isToday && p.streak.current > 0 && (
+            <button
+              className="link"
+              onClick={p.onFlair}
+              disabled={p.busy !== null}
+            >
+              {p.busy === 'flair' ? 'Saving…' : 'Wear streak as flair'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="text-center text-xs" style={{ color: 'var(--faint)' }}>
