@@ -4,13 +4,18 @@ import { createCommunityPost, createDailyPost } from '../core/post';
 
 export const scheduler = new Hono();
 
-/** Runs every day at 00:00 UTC: one fresh puzzle post per day. */
+/**
+ * Runs hourly. The first run of a UTC day creates the posts; later runs are no-ops
+ * (both creators are idempotent per day), so a skipped 00:00 run heals within the hour.
+ */
 scheduler.post('/daily-post', async (c) => {
   try {
     const post = await createDailyPost();
-    console.log(`daily post ${post.id} created=${post.created}`);
     const community = await createCommunityPost();
-    console.log(`community post ${community?.id ?? 'none (no voted board)'}`);
+    if (post.created || community?.created) {
+      console.log(`daily post ${post.id} created=${post.created}`);
+      console.log(`community post ${community?.id ?? 'none (no voted board)'}`);
+    }
     return c.json<TaskResponse>({ status: 'ok' }, 200);
   } catch (error) {
     console.error('daily post failed', error);
